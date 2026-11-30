@@ -560,20 +560,29 @@
     setAttr(el, 'data-cx-more', start && end ? 'both' : start ? 'start' : end ? 'end' : null);
   }
 
-  // --- Series page header: keep badges and stats beside the cover only if they fit ------------
+  // --- Series page header: badges and stats beside the cover, unless under it is shorter ------
+  // Beside the cover they may run a little past its bottom, which still looks right; moving them
+  // under it only pays off for very long titles (8+ lines), where it makes the header shorter.
   function fitSeriesHeader() {
     var hero = document.querySelector('.mpage__hero-inner');
     if (!hero) return;
     if (!prefs.mobile) { hero.classList.remove('cx-head-stacked'); return; }
-    var poster = hero.querySelector('.mpage__poster');
-    var parts = ['.mpage__title-row', '.mpage__badges', '.mpage__byline'].map(function (sel) { return hero.querySelector(sel); });
-    if (!poster || !parts[0]) return;
-    hero.classList.remove('cx-head-stacked'); // measure the side-by-side layout
-    var bottom = 0;
-    for (var i = 0; i < parts.length; i++) if (parts[i]) bottom = Math.max(bottom, parts[i].getBoundingClientRect().bottom);
-    if (bottom > poster.getBoundingClientRect().bottom + 2) hero.classList.add('cx-head-stacked');
+    var parts = ['.mpage__poster', '.mpage__title-row', '.mpage__badges', '.mpage__byline'].map(function (sel) { return hero.querySelector(sel); });
+    if (!parts[0] || !parts[1]) return;
+    function height() {
+      var top = hero.getBoundingClientRect().top, bottom = top;
+      for (var i = 0; i < parts.length; i++) if (parts[i]) bottom = Math.max(bottom, parts[i].getBoundingClientRect().bottom);
+      return bottom - top;
+    }
+    hero.classList.remove('cx-head-stacked');
+    var beside = height();
+    hero.classList.add('cx-head-stacked');
+    var under = height();
+    if (under >= beside - 4) hero.classList.remove('cx-head-stacked');
   }
   window.addEventListener('resize', function () { fitSeriesHeader(); });
+  // Text changes size when the site's font arrives, with nothing else changing on the page.
+  if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', function () { fitSeriesHeader(); });
 
   // --- Home page: dismissible announcement and share bar -------------------------------------
   var DISMISSED_KEY = 'comixium.dismissed';

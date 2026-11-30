@@ -24,6 +24,7 @@ Downloads:
 Fixes:
 
 - No sideways stretch on any page, including the library
+- Series pages keep the badges and stats beside the cover unless the title is very long; they used to move under it, leaving the title alone beside the cover, whenever they ran even slightly past it
 
 ## 1.8.0
 
