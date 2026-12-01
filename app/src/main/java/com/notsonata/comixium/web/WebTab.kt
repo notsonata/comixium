@@ -308,6 +308,11 @@ class WebTab(
             runCatching { org.json.JSONObject(json) }.getOrNull()?.let { engine.onPagePref(it.optString("key"), it.opt("value")) }
             return
         }
+        if (PageState.type(json) == "appTab") {
+            val o = runCatching { org.json.JSONObject(json) }.getOrNull() ?: return
+            o.optString("tab").takeIf { it == "library" || it == "history" }?.let { engine.tabRequest = it }
+            return
+        }
         if (PageState.type(json) == "chapterChoice") {
             val o = runCatching { org.json.JSONObject(json) }.getOrNull() ?: return
             engine.onChapterChoiceWanted(this, o.optString("path"))

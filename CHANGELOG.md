@@ -10,6 +10,7 @@ Reader:
 - Unlike "Lock to this group", a missing chapter doesn't stop the reader or skip ahead: it reads that one from another group, then goes back to the preferred group
 - Groups that split a chapter in parts (189 and 189.2) are read through, and another group's version of the same chapter isn't followed by its second half
 - The end of a chapter shows where Next goes ("Next: Ch. 186 · group")
+- Also in the reader's chapter list, under "Lock to this group"
 - The groups to pick from are the ones around the chapter open, found in the background without leaving the page
 
 Notifications:
@@ -17,6 +18,7 @@ Notifications:
 - New chapters of the series you follow on comix show up as phone notifications, from the site's own notification list (signed in); tap one to open the chapter
 - Checked every 3 hours by default (1, 3, 6 or 12 in Settings → Notifications), only on a connection and when the battery isn't low; each check opens one small page of the site, without images, and nothing runs in between
 - Notifications aren't marked as read on comix
+- Before Android asks for permission, Comixium explains what the notifications are for; Not now skips Android's prompt
 
 Updates:
 
@@ -32,9 +34,11 @@ Account:
 - Account settings fit a phone better: no profile card above them, and plain rows with dividers instead of boxes inside boxes, so the text gets more room
 - More → Profile shows the profile card and the section menu (they were hidden as on the Library tab)
 - Pages opened from More don't show the previous page while loading, and tapping the one already open doesn't load it again
+- In the account pages' menu, Followed Titles opens the Library tab and Read History the History tab; Back returns to the account page
 
 Fixes:
 
+- Dismissed or turned-off announcements no longer flash on the home page when going back to it
 - Downloaded chapters open offline again: comix now sends chapter data in a binary form that was saved wrongly, so chapters downloaded since that change opened empty; they're prepared again (images kept) the next time Comixium is open and online
 - Series downloads find chapters with decimal numbers (189.2) right away instead of after a 12-second wait
 
