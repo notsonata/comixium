@@ -8,7 +8,7 @@ plugins {
 
 // Bump this (and only this) to release a new version. CI tags the release v<appVersion>,
 // and versionCode follows automatically (1.2.3 -> 10203) so every bump installs as an update.
-val appVersion = "1.9.0"
+val appVersion = "1.10.0"
 val appVersionCode = appVersion.split(".").map(String::toInt).let { (major, minor, patch) ->
     major * 10_000 + minor * 100 + patch
 }
@@ -22,6 +22,14 @@ val signingProps = Properties().apply {
 }
 val releaseKeystore = signingProps.getProperty("storeFile")?.let { file(it) }?.takeIf { it.exists() }
 
+// The commit a build comes from, for the update check: fixes to an untested version rebuild that
+// same version on a newer commit, and the app offers that build (see update/Releases.kt).
+fun git(vararg args: String): String = runCatching {
+    providers.exec { commandLine("git", *args); isIgnoreExitValue = true }.standardOutput.asText.get().trim()
+}.getOrDefault("")
+val buildCommit = git("rev-parse", "HEAD").takeIf { Regex("[0-9a-f]{40}").matches(it) } ?: ""
+val buildCommitTime = git("log", "-1", "--format=%ct").toLongOrNull() ?: 0L
+
 android {
     namespace = "com.notsonata.comixium"
     compileSdk {
@@ -34,6 +42,8 @@ android {
         targetSdk = 36
         versionCode = appVersionCode
         versionName = appVersion
+        buildConfigField("String", "COMMIT", "\"$buildCommit\"")
+        buildConfigField("long", "COMMIT_TIME", "${buildCommitTime}L")
     }
 
     signingConfigs {

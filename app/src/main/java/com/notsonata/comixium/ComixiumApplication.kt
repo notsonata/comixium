@@ -1,15 +1,33 @@
 package com.notsonata.comixium
 
 import android.app.Application
+import android.content.Context
+import com.notsonata.comixium.alerts.BackgroundCheck
+import com.notsonata.comixium.alerts.ChapterAlerts
+import com.notsonata.comixium.alerts.Notify
+import com.notsonata.comixium.update.Updater
 import com.notsonata.comixium.web.WebEngine
 
 class ComixiumApplication : Application() {
     lateinit var engine: WebEngine
+        private set
+    lateinit var updater: Updater
+        private set
+    lateinit var alerts: ChapterAlerts
         private set
 
     override fun onCreate() {
         super.onCreate()
         CrashLog.install(this)
         engine = WebEngine(this)
+        val prefs = getSharedPreferences("comixium", Context.MODE_PRIVATE)
+        updater = Updater(this, prefs)
+        alerts = ChapterAlerts(this, prefs, engine.adBlocker)
+        Notify.channels(this)
+        syncBackground()
     }
+
+    /** (Re)schedules the background check after its settings change. */
+    fun syncBackground() =
+        BackgroundCheck.sync(this, alerts.enabled, alerts.intervalHours, updater.checkEnabled && updater.supported)
 }

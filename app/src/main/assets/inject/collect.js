@@ -7,6 +7,8 @@
  *  - peek:    only read the chapter's number, group and the number its Next button names
  *  - find:    on a series page, search the chapter list for one number (every group's version)
  *  - first:   on a series page, list the oldest chapters
+ *  - versions: on a series page, search several numbers (the chapters around one being read, for
+ *    "Prefer scanlator") and list every version with its likes
  * While it works, this visit doesn't count as reading: the saved reader settings and progress are
  * left alone, and the app drops the progress upload. The app answers image requests in this page
  * with a 1x1 placeholder, so nothing heavy loads.
@@ -91,12 +93,15 @@
     } catch (e) { /* no timing */ }
     return out;
   }
-  /** The site's answer for [url] again, as the reader got it (the x-enc header says how to read it). */
+  /**
+   * The site's answer for [url] again, as the reader got it (the x-enc header says how to read it),
+   * byte for byte: the chapter data is binary (application/octet-stream) since x-enc 3.
+   */
   async function answer(url) {
     try {
       var r = await fetch(url, { credentials: 'include', headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } });
       if (!r.ok) return null;
-      return { url: url, type: r.headers.get('content-type') || '', enc: r.headers.get('x-enc') || '', body: await r.text() };
+      return { url: url, type: r.headers.get('content-type') || '', enc: r.headers.get('x-enc') || '', data: base64(await r.arrayBuffer()) };
     } catch (e) { return null; }
   }
   /** Series title and cover from the data the page was built from. */
@@ -299,7 +304,7 @@
       var x = await answer(wanted[n]);
       if (!x) continue;
       if (/\/chapters\/\d+/.test(x.url)) gotChapter = true;
-      post({ type: 'answer', url: x.url, ct: x.type, enc: x.enc, body: x.body });
+      post({ type: 'answer', url: x.url, ct: x.type, enc: x.enc, data: x.data });
     }
     if (!gotChapter) {
       post({ type: 'failed', why: 'nodata' });
@@ -317,7 +322,14 @@
     });
   }
 
-  /** The rows of a series page's chapter list: address, number and group. */
+  /** A like count as shown ("1,234", "1.2k"). */
+  function countIn(text) {
+    var t = String(text || '').replace(/[,\s]/g, '').toLowerCase();
+    var m = /(\d+(?:\.\d+)?)(k|m)?/.exec(t);
+    if (!m) return 0;
+    return Math.round(parseFloat(m[1]) * (m[2] === 'k' ? 1e3 : m[2] === 'm' ? 1e6 : 1));
+  }
+  /** The rows of a series page's chapter list: address, number, group and likes. */
   function rows() {
     var out = [];
     var items = document.querySelectorAll('.mchap-item');
@@ -327,13 +339,37 @@
       var g = items[i].querySelector('.mchap-row__group span');
       var href = a.getAttribute('href');
       var m = /-chapter-([^/?#]+)/.exec(href);
-      out.push({ path: href.split(/[?#]/)[0], number: m ? m[1] : numberIn((items[i].querySelector('.mchap-row__ch') || {}).textContent), group: g ? g.textContent.trim() : '' });
+      out.push({
+        path: href.split(/[?#]/)[0], number: m ? m[1] : numberIn((items[i].querySelector('.mchap-row__ch') || {}).textContent),
+        group: g ? g.textContent.trim() : '', likes: countIn((items[i].querySelector('.mchap-row__likes') || {}).textContent)
+      });
     }
     return out;
   }
   function sameNumber(a, b) {
     var x = parseFloat(a), y = parseFloat(b);
     return !isNaN(x) && !isNaN(y) ? x === y : String(a) === String(b);
+  }
+  /** The site's chapter search takes whole numbers: "189" also lists 189.2. */
+  function sameWhole(a, b) {
+    var x = parseFloat(a), y = parseFloat(b);
+    return !isNaN(x) && !isNaN(y) && Math.floor(x) === Math.floor(y);
+  }
+  /** Searches the series page's chapter list for [number]; resolves to the rows it lists. */
+  async function search(input, number) {
+    var before = JSON.stringify(rows());
+    var setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+    setter.call(input, String(number));
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    var got = [];
+    for (var w = 0; w < 120; w++) {
+      await sleep(100);
+      got = rows();
+      var changed = JSON.stringify(got) !== before;
+      if (changed && got.length && got.every(function (r) { return sameWhole(r.number, number); })) break;
+      if (changed && !got.length && w > 15) break;
+    }
+    return got.filter(function (r) { return sameWhole(r.number, number); });
   }
 
   async function listRows(j) {
@@ -354,25 +390,21 @@
       post({ type: 'rows', rows: rows() });
       return;
     }
-    // One number: the series page's chapter search lists every group's version of it.
+    // The series page's chapter search lists every group's version of a number.
     var input = document.querySelector('.mchap-search input');
     if (!input) { post({ type: 'failed', why: 'nosearch' }); return; }
-    var setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
-    setter.call(input, String(j.number));
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-    var got = [];
-    for (var w = 0; w < 120; w++) {
-      await sleep(100);
-      got = rows();
-      var changed = JSON.stringify(got) !== before;
-      if (changed && got.length && got.every(function (r) { return sameNumber(r.number, j.number); })) break;
-      if (changed && !got.length && w > 15) break;
+    if (j.mode === 'versions') {
+      var all = [];
+      for (var k = 0; k < (j.numbers || []).length; k++) all = all.concat(await search(input, j.numbers[k]));
+      post({ type: 'rows', rows: all });
+      return;
     }
+    var got = await search(input, j.number);
     post({ type: 'rows', rows: got.filter(function (r) { return sameNumber(r.number, j.number); }) });
   }
 
   getJob().then(function (j) {
-    var run = j.mode === 'find' || j.mode === 'first' ? listRows : j.mode === 'peek' ? peek : collect;
+    var run = j.mode === 'find' || j.mode === 'first' || j.mode === 'versions' ? listRows : j.mode === 'peek' ? peek : collect;
     return run(j);
   }).catch(function (e) { post({ type: 'failed', why: 'script', detail: String(e && e.message || e) }); });
   post({ type: 'hello', path: location.pathname });

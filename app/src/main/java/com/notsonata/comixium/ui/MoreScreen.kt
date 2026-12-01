@@ -59,11 +59,19 @@ fun MoreScreen(
     onDownloads: () -> Unit = {},
     scroll: ScrollState = rememberScrollState(),
     version: String = BuildConfig.VERSION_NAME,
+    /** A newer version to offer ("1.10.1"), or null. */
+    update: String? = null,
+    onUpdate: () -> Unit = {},
 ) {
     val c = LocalComixColors.current
     Column(
         Modifier.fillMaxSize().background(c.bg).verticalScroll(scroll).padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
+        if (update != null) {
+            Section("UPDATE") {
+                LinkRow(Lucide.Download, "Update to $update", subtitle = "See what's new", accent = true, onClick = onUpdate)
+            }
+        }
         Section("ACCOUNT") {
             // Notifications sit behind the bell in the top bar; Backup is a tab on the profile page.
             if (auth == AuthState.LOGGED_IN) {

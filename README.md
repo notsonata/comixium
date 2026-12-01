@@ -54,6 +54,7 @@ Pick Mihon instead if you want one library across many sites, or a library that 
 - Volume keys turn pages, normal or inverted
 - Reader controls can be moved, resized and trimmed: rail or bar; top or bottom; left, center or right; tick which buttons show
 - Every reader option in one settings sheet, opened from the gear while reading
+- Prefer a scanlator per series: Prev and Next open its version of each chapter, or the most liked one when it has none
 
 **No ads**
 
@@ -74,6 +75,11 @@ Pick Mihon instead if you want one library across many sites, or a library that 
 - Optionally delete chapters once read, or only download on Wi-Fi
 - Downloading doesn't count as reading: reading progress and history on comix stay as they were
 
+**Notifications and updates**
+
+- New chapters of the series you follow show up as phone notifications (signed in), checked every few hours in the background
+- New versions of Comixium are offered in the app, with what's new; one tap downloads and installs them
+
 **Handy extras**
 
 - Share any series; long-press an image to save or share it
@@ -87,7 +93,7 @@ Pick Mihon instead if you want one library across many sites, or a library that 
 2. Open it on your phone and allow installs from your browser or files app when Android asks.
 3. Log in with your comix email and password.
 
-**Updating:** install the newer APK over the old one. Login and settings are kept.
+**Updating:** Comixium offers new versions itself (Settings → Updates). Installing the newer APK over the old one works too. Login and settings are kept.
 
 **Pre-releases:** newer builds may appear on the [releases page](https://github.com/notsonata/comixium/releases) as pre-releases before they've been tested on a phone. The latest release is always the newest tested one.
 
@@ -132,13 +138,13 @@ The app hooks into parts of the site, and a daily check flags when comix changes
 <details>
 <summary><b>Where are the settings?</b></summary>
 <br>
-While reading, the gear in the reader controls opens every reader option in one sheet: tapping, volume keys, zoom, full screen, controls layout and the site's own reader settings. More → App settings has the same reader options plus home page blocks, mobile optimizations, the back animation and its speed, ad blocking, domain and cache. The site's general settings (theme, content filter) open from More → Theme & content filter.
+While reading, the gear in the reader controls opens every reader option in one sheet: tapping, volume keys, zoom, full screen, controls layout and the site's own reader settings. More → App settings has the same reader options plus home page blocks, notifications, updates, mobile optimizations, the back animation and its speed, ad blocking, domain and cache. The site's general settings (theme, content filter) open from More → Theme & content filter.
 </details>
 
 <details>
 <summary><b>Does the app collect any data?</b></summary>
 <br>
-No. There is no analytics or tracking of its own. It only talks to comix.ws / comix.to and the image servers they use, plus any site opened from a tapped link, and it blocks known trackers. Downloaded chapters stay on the phone.
+No. There is no analytics or tracking of its own. It only talks to comix.ws / comix.to and the image servers they use, plus any site opened from a tapped link, and it blocks known trackers. The update check asks GitHub for Comixium's releases, without anything about you (it can be turned off in Settings → Updates). Downloaded chapters stay on the phone.
 </details>
 
 ## What's new

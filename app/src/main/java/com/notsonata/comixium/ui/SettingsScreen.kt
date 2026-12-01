@@ -18,7 +18,7 @@ import com.notsonata.comixium.web.ReaderPrefs
 
 /**
  * The app's own settings, one level below More: reader, tapping, volume keys, controls, home page,
- * look and feel, network and storage. The site's settings (theme, content filter) stay on More.
+ * notifications, updates, look and feel, network and storage. The site's settings (theme, content filter) stay on More.
  */
 @Composable
 fun SettingsScreen(
@@ -35,6 +35,8 @@ fun SettingsScreen(
     onAdBlock: (Boolean) -> Unit,
     onDomain: (String) -> Unit,
     onClearCache: () -> Unit,
+    /** Notifications and updates (they need the app's background check, so the caller supplies them). */
+    background: @Composable () -> Unit = {},
 ) {
     val c = LocalComixColors.current
     Column(
@@ -106,6 +108,7 @@ fun SettingsScreen(
                 checked = app.homeShareBar, onChange = { app.updateHomeShareBar(it); onPagePrefsChanged() },
             )
         }
+        background()
         Section("LOOK & FEEL") {
             ToggleRow(
                 Lucide.Hand, "Mobile optimizations",

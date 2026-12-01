@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.edit
+import org.json.JSONObject
 
 /**
  * App-side reader options (the site's own reader settings stay in the site). They can be changed
@@ -75,6 +76,26 @@ class ReaderPrefs(private val prefs: SharedPreferences) {
     var controlsSize by str("reader_controls_size", "normal")
         private set
 
+    /** "Prefer scanlator": a group per series (keyed by the series id, the slug's first part). */
+    var preferredGroups by mutableStateOf(loadGroups())
+        private set
+
+    fun preferredGroup(seriesSlug: String): String = preferredGroups[seriesKey(seriesSlug)].orEmpty()
+
+    /** Sets (or with a blank [group], clears) the group preferred in a series. */
+    fun setPreferredGroup(seriesSlug: String, group: String) {
+        val key = seriesKey(seriesSlug)
+        if (key.isEmpty()) return
+        val g = group.trim().take(MAX_GROUP_LENGTH)
+        preferredGroups = if (g.isEmpty()) preferredGroups - key else preferredGroups + (key to g)
+        prefs.edit { putString(KEY_GROUPS, JSONObject(preferredGroups as Map<*, *>).toString()) }
+    }
+
+    private fun loadGroups(): Map<String, String> = runCatching {
+        val o = JSONObject(prefs.getString(KEY_GROUPS, null) ?: return emptyMap())
+        o.keys().asSequence().associateWith { o.optString(it) }.filterValues { it.isNotBlank() }
+    }.getOrDefault(emptyMap())
+
     fun updateImmersive(on: Boolean) { immersive = on; save("reader_immersive", on) }
     fun updateKeepScreenOn(on: Boolean) { keepScreenOn = on; save("reader_keep_screen_on", on) }
     fun updatePinchZoom(on: Boolean) { pinchZoom = on; save("reader_pinch_zoom", on) }
@@ -121,6 +142,8 @@ class ReaderPrefs(private val prefs: SharedPreferences) {
             key == "x" && s in listOf("left", "center", "right") -> updateControlsX(s!!)
             key == "y" && s in listOf("top", "bottom") -> updateControlsY(s!!)
             key == "size" && s in listOf("normal", "large") -> updateControlsSize(s!!)
+            key == "preferGroup" && value is JSONObject && value.optString("series").isNotBlank() ->
+                setPreferredGroup(value.optString("series"), value.optString("group"))
             else -> return false
         }
         return true
@@ -131,7 +154,7 @@ class ReaderPrefs(private val prefs: SharedPreferences) {
         "tapEdges:$tapEdges,tapPaged:$tapPaged,tapLayout:'$tapLayout',tapZone:'$tapZone',invertTaps:$invertTaps," +
             "controlsTap:'$controlsTap',pinchZoom:$pinchZoom,longPress:$longPressMenu,immersive:$immersive," +
             "keepOn:$keepScreenOn,volumeKeys:$volumeKeys,volumeInvert:$invertVolume,layout:'$controlsLayout',x:'$controlsX',y:'$controlsY'," +
-            "size:'$controlsSize',controlsHide:'$controlsHide'"
+            "size:'$controlsSize',controlsHide:'$controlsHide',preferGroups:${JSONObject(preferredGroups as Map<*, *>)}"
 
     companion object {
         /** Reader control buttons that can be switched off (the settings button always stays). */
@@ -140,6 +163,11 @@ class ReaderPrefs(private val prefs: SharedPreferences) {
             "comments" to "Comments", "chapters" to "Chapter list", "autoscroll" to "Auto-scroll",
         )
         private val CONTROL_IDS = CONTROL_ITEMS.map { it.first }.toSet()
+        private const val KEY_GROUPS = "reader_prefer_groups"
+        private const val MAX_GROUP_LENGTH = 120
+
+        /** "9nej6-return-of-the-blossoming-blade" -> "9nej6" (the name part can change; the id doesn't). */
+        fun seriesKey(slug: String): String = slug.substringBefore('-').trim()
     }
 
     private fun save(key: String, v: Boolean) = prefs.edit { putBoolean(key, v) }

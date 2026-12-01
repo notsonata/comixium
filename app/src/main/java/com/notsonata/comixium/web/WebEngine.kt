@@ -49,6 +49,28 @@ class WebEngine(private val app: Application) {
         it.domain = { domain }
     }
 
+    /** "Prefer scanlator": where Prev and Next go from the chapter a page shows. */
+    val chapterChoices = ChapterChoices(downloads.finder, { connectivity.online }, { domain }).also {
+        it.onFound = { path -> pushChapterChoice(path) }
+    }
+
+    /** A reader page wants to know where Prev and Next go (it has a preferred group, or its settings are open). */
+    fun onChapterChoiceWanted(tab: WebTab, path: String) {
+        // The Downloaded screen's reader goes between downloaded chapters; the site decides there.
+        if (tab.preferOffline) return
+        chapterChoices.request(path)
+    }
+
+    /** Tells pages showing [path] (or every reader page, when null) where Prev and Next go. */
+    fun pushChapterChoice(path: String? = null) {
+        tabs.values.filter { it.isCreated && !it.preferOffline }.forEach { tab ->
+            val here = Site.pathOnly(tab.url ?: return@forEach)
+            val link = ChapterLink.parse(here) ?: return@forEach
+            if (path != null && link.path != path) return@forEach
+            chapterChoices.callFor(link.path, reader.preferredGroup(link.seriesSlug))?.let(tab::js)
+        }
+    }
+
     /** A downloaded (or downloading) chapter whose button was tapped: the UI offers what to do with it. */
     var downloadPrompt by mutableStateOf<ChapterLink?>(null)
 
@@ -122,6 +144,9 @@ class WebEngine(private val app: Application) {
     var auth by mutableStateOf(AuthState.UNKNOWN)
         private set
 
+    /** Signed in the last time a page said (kept, so the background check can skip signed-out phones). */
+    val lastSignedIn: Boolean get() = prefs.getBoolean(KEY_SIGNED_IN, true)
+
     /** Requests cancelled by the ad blocker plus popunders removed, for the settings screen. */
     var blockedCount by mutableIntStateOf(0)
         private set
@@ -162,6 +187,7 @@ class WebEngine(private val app: Application) {
             else -> reader.apply(key, value)
         }
         if (handled) pushPagePrefs()
+        if (handled && key == "preferGroup") pushChapterChoice()
     }
 
     /** A comix.ws / comix.to link opened from another app, waiting for the UI to show it. */
@@ -260,7 +286,10 @@ class WebEngine(private val app: Application) {
     }
 
     fun onPageState(state: PageState) {
-        if (state.auth != AuthState.UNKNOWN) auth = state.auth
+        if (state.auth != AuthState.UNKNOWN && state.auth != auth) {
+            auth = state.auth
+            prefs.edit { putBoolean(KEY_SIGNED_IN, state.auth == AuthState.LOGGED_IN) }
+        }
         if (state.theme.isNotEmpty()) {
             val next = ComixColors().withSiteTheme(state.theme, state.isLightTone)
             if (next != colors) {
@@ -293,5 +322,6 @@ class WebEngine(private val app: Application) {
         private const val KEY_THEME = "theme_vars"
         private const val KEY_THEME_LIGHT = "theme_light"
         private const val KEY_ADBLOCK = "adblock"
+        private const val KEY_SIGNED_IN = "signed_in"
     }
 }

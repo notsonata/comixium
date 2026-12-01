@@ -20,7 +20,8 @@ everything around the pages is native (Kotlin, Jetpack Compose):
   - applies the mobile optimizations (`html[data-cx-mobile]`).
   - adds download buttons to chapter rows and the reader controls (`setDownloads` paints their state),
     and a Download button to series pages (it reads the group filter's names out of sight);
-  - reports reaching the end of a chapter (`readEnd`), for "Delete after reading".
+  - reports reaching the end of a chapter (`readEnd`), for "Delete after reading";
+  - "Prefer scanlator": a group per series in the reader settings, and Prev / Next that open its version.
 
 ### Downloads
 
@@ -39,7 +40,9 @@ work, and save enough of the page that the same reader runs offline
    and sends what the reader needs offline: the page itself
    (fetched again), the scripts, styles and Latin fonts it used, and the chapter data and comment
    threads (asked for again by the addresses the page used; the chapter data keeps its `x-enc`
-   header). The app drops non-GET calls to `/api/v1/user/` (progress), so the visit isn't
+   header). Answers travel as base64 and are stored byte for byte: since `x-enc: 3` the chapter
+   data is binary (`application/octet-stream`). Chapters saved as text before that
+   (`responses.properties` without `exact`) count as not recorded and are prepared again. The app drops non-GET calls to `/api/v1/user/` (progress), so the visit isn't
    recorded as reading. Every image request in this WebView gets a 1x1 placeholder.
    The site reports pages whose `fetch`, `XMLHttpRequest.prototype.open` or `JSON.parse` were
    replaced (`v=2&w=…` on its API calls), so the script wraps none of them; `Storage` isn't
@@ -92,6 +95,51 @@ images the second; the Downloads list and the ring on a chapter row show the sam
 
 Collecting pauses when the app leaves the screen (no frames), and resumes when it's back. The
 site check runs `collect.js` against live pages and opens the saved chapter with the network cut.
+
+### Prefer scanlator
+
+The reader's own Prev and Next go to the next chapter of the same group ("Lock to this group", the
+site's default, stored in `rpage.lockGroup`) or of whichever group the site lists first. Comixium adds
+a preferred group per series (`ReaderPrefs.preferredGroups`, keyed by the series id, the slug's first
+part; set from the reader settings' Chapters section):
+
+1. A reader page with a preferred group (or with its settings open, for the list of groups) sends
+   `chapterChoice`. The finder WebView (shared with series downloads, one job at a time) opens the
+   series page and searches its chapter list for the whole numbers around the chapter (`versions`
+   job in `collect.js`; searching 189 also lists 189.2). Each row has its group and likes
+   (`.mchap-row__likes`). Answers are kept per chapter for the session (`ChapterChoices`).
+2. `ChapterChoice` (pure, unit-tested) picks where Prev and Next go: the preferred group's version of
+   the next number, else the most liked one. Parts of a split chapter (a group with both 189 and
+   189.2) aren't chapters of their own: the group's own next part comes first, and another group's
+   189 goes on to 190, not to the second half. A decimal from a group without the whole number (an
+   extra) is a chapter. Beyond the numbers searched (a gap), the site decides.
+3. The page gets the picks (`setChapterChoice`) and catches taps on the reader's Prev / Next
+   (`.rpage-floatctl__btn[aria-label="Next chapter"]`, `.rpage-chap-ending__nav-btn`, keys n b ] [)
+   to `location.replace` the picked chapter (the site's own switch replaces history too). When the
+   site's lock already goes there (same group), it's left to the site, which switches without a
+   reload. A button the site disabled is enabled when there's a pick.
+
+### Notifications and updates
+
+`BackgroundCheck` is a periodic `JobScheduler` job (any network, battery not low, persisted), every
+1 to 12 hours as set for new chapters, or every 12 hours for updates alone.
+
+- **New chapters** (`ChapterAlerts`): comix lists new chapters of followed series in its header
+  bell's "Comics" tab, for signed-in users. Its API needs a token from the site's scripts, so the
+  check loads `/terms` (light, but it has the header) in a WebView that isn't shown, without images,
+  fonts or ads, and `assets/inject/alerts.js` reads the bell: the unread count from its label, then
+  the popover's unread items (up to five). Opening the popover marks nothing read. Items not seen
+  before become notifications (`Notify`), opening the chapter in the app. A signed-out answer is
+  remembered, and checks wait until a page reports a login again.
+- **Updates** (`update/`): `Releases` (pure, unit-tested) reads GitHub's releases API and picks the
+  update: a higher version, or the same version built from another commit after this build's commit
+  (fixes to an untested version rebuild it; `BuildConfig.COMMIT` and `COMMIT_TIME` come from git at
+  build time). Pre-releases count when asked for, or when the running build is one. `Updater` checks
+  on launch (at most every 6 hours) and from the job, downloads the APK, checks its package name and
+  signing certificate against the running app, and installs it with a `PackageInstaller` session
+  (`USER_ACTION_NOT_REQUIRED` with `UPDATE_PACKAGES_WITHOUT_USER_ACTION`, so on Android 12+ a
+  self-update needs no confirmation once installs from Comixium are allowed). Debug builds don't
+  check.
 
 ### Ad blocking
 
@@ -190,7 +238,10 @@ Changelog style: short headed bullet lists, no first person.
 | --- | --- |
 | `app/src/main/java/.../ui` | Compose shell: tabs, top bar, search, More, Settings, reader sheets |
 | `app/src/main/java/.../ui/theme` | Site design tokens (colours, Poppins, JetBrains Mono) |
-| `app/src/main/java/.../web` | Web engine: tabs, Back, links, ad blocker, prefs, downloads |
+| `app/src/main/java/.../web` | Web engine: tabs, Back, links, ad blocker, prefs, downloads, Prefer scanlator |
+| `app/src/main/java/.../offline` | Downloads: queue, hidden collector pages, store, offline server |
+| `app/src/main/java/.../alerts` | Background check, new-chapter notifications |
+| `app/src/main/java/.../update` | Update check, download and install |
 | `app/src/main/assets/inject` | Page script and stylesheet injected into comix pages |
 | `app/src/main/assets/adblock` | Ad and tracker host list |
 | `app/signing` | Release key certificate fingerprint; the key itself stays out of the repo |

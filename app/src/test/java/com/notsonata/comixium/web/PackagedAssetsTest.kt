@@ -33,5 +33,12 @@ class PackagedAssetsTest {
         val js = context.assets.open("inject/collect.js").bufferedReader().readText()
         assertTrue(js.contains("ComixiumCollector"))
         assertTrue(js.contains(".rpage-page"))
+        assertTrue(js.contains("'versions'"))
+    }
+
+    @Test fun newChapterCheckScriptExists() {
+        val js = context.assets.open("inject/alerts.js").bufferedReader().readText()
+        assertTrue(js.contains("ComixiumAlerts"))
+        assertTrue(js.contains(".notifbell"))
     }
 }

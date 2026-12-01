@@ -87,6 +87,24 @@ class DownloadStoreTest {
         assertFalse(store.hasAsset(js))
     }
 
+    @Test fun binaryChapterDataSavedAsTextIsPreparedAgain() {
+        val store = DownloadStore(tmp.root)
+        store.writeChapter(DownloadStore.Chapter(link, "Ch.185", complete = true, recorded = true))
+        val bytes = byteArrayOf(3, -17, 92, 72, -128, 0, 14)
+        val answer = DownloadStore.Response("https://comix.to/api/v1/chapters/11578620?v=0&w=0&_=x", "application/octet-stream", "3", bytes)
+        store.writeRecording(link, "<html>page</html>", listOf(answer), listOf("/hi/a"), emptyList())
+        // Saved byte for byte: fine.
+        assertTrue(store.chapter(link)!!.recorded)
+        assertArrayEquals(bytes, store.responses(link).single().file.readBytes())
+        // Saved by a build that stored answers as text: the binary data is mangled, so it's prepared again.
+        val props = java.io.File(store.chapterDir(link), "responses.properties")
+        props.writeText(props.readLines().filterNot { it.startsWith("exact") }.joinToString("\n"))
+        assertFalse(store.chapter(link)!!.recorded)
+        // Text answers from then (x-enc 2) were saved intact.
+        props.writeText(props.readText().replace("application/octet-stream", "application/json"))
+        assertTrue(store.chapter(link)!!.recorded)
+    }
+
     @Test fun keepsSeriesDownloads() {
         val store = DownloadStore(tmp.root)
         val w = SeriesWalk("w9", "slug", "Title", groups = listOf("Asura Scans"), limit = 5, saved = 2, step = SeriesWalk.Step.Find("12"))

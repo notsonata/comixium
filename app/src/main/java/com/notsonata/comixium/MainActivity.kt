@@ -25,10 +25,19 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.notsonata.comixium.ui.ComixiumApp
 import com.notsonata.comixium.ui.CrashReportDialog
 import com.notsonata.comixium.ui.theme.ComixiumTheme
+import com.notsonata.comixium.ui.UpdateDialog
+import com.notsonata.comixium.alerts.Notify
+import com.notsonata.comixium.web.AuthState
+import android.Manifest
+import android.os.Build
+import androidx.core.content.edit
 
 class MainActivity : ComponentActivity(), ActivityServices {
 
     private val engine get() = (application as ComixiumApplication).engine
+    private val updater get() = (application as ComixiumApplication).updater
+    private val alerts get() = (application as ComixiumApplication).alerts
+    private val notifyPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     private var imageMenu by mutableStateOf<Pair<String, String>?>(null)
     /** The last crash's report, offered once on the next launch (see [CrashLog]). */
@@ -56,6 +65,7 @@ class MainActivity : ComponentActivity(), ActivityServices {
     }
 
     private fun handleIntent(intent: Intent?) {
+        if (intent?.getBooleanExtra(Notify.EXTRA_SHOW_UPDATE, false) == true) updater.prompt = true
         val url = intent?.takeIf { it.action == Intent.ACTION_VIEW }?.dataString ?: return
         if (Site.isSiteUrl(url)) engine.deepLinkPath = Site.pathOf(url)
     }
@@ -84,8 +94,24 @@ class MainActivity : ComponentActivity(), ActivityServices {
                 }
                 enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
             }
+            // Updates: a check on launch (at most every few hours); a new one is offered once.
+            LaunchedEffect(Unit) {
+                updater.check()?.let { if (!updater.isDismissed(it)) updater.prompt = true }
+            }
+            // New-chapter notifications need Android's permission (13 and later): asked once, when signed in.
+            val auth = engine.auth
+            LaunchedEffect(auth) {
+                val prefs = getSharedPreferences("comixium", MODE_PRIVATE)
+                if (auth == AuthState.LOGGED_IN && alerts.enabled && Build.VERSION.SDK_INT >= 33 && !Notify.allowed(this@MainActivity) &&
+                    !prefs.getBoolean(KEY_NOTIFY_ASKED, false)
+                ) {
+                    prefs.edit { putBoolean(KEY_NOTIFY_ASKED, true) }
+                    notifyPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            }
             ComixiumTheme(colors) {
                 ComixiumApp(engine)
+                if (updater.prompt) UpdateDialog(updater) { updater.prompt = false }
                 imageMenu?.let { (url, title) ->
                     ImageSheet(url, title, userAgent = engine.activeTab?.webView?.settings?.userAgentString) { imageMenu = null }
                 }
@@ -148,5 +174,9 @@ class MainActivity : ComponentActivity(), ActivityServices {
         fileCallback = null
         engine.createdTabs.forEach { it.detach(applicationContext) }
         super.onDestroy()
+    }
+
+    private companion object {
+        const val KEY_NOTIFY_ASKED = "notify_permission_asked"
     }
 }

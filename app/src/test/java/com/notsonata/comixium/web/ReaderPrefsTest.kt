@@ -74,4 +74,15 @@ class ReaderPrefsTest {
         assertFalse(p.apply("controlsHide", "settings"))
         assertFalse(p.apply("layout", "minimal"))
     }
+    @Test fun preferredScanlatorIsKeptPerSeries() {
+        val p = prefs()
+        assertTrue(p.apply("preferGroup", org.json.JSONObject().put("series", "9nej6-return-of-the-blossoming-blade").put("group", "Asura Scans")))
+        val again = prefs()
+        // Keyed by the series id, so a renamed slug keeps it.
+        assertEquals("Asura Scans", again.preferredGroup("9nej6-renamed"))
+        assertEquals("", again.preferredGroup("abcde-other-series"))
+        assertTrue(again.pageScriptFields().contains("preferGroups:{\"9nej6\":\"Asura Scans\"}"))
+        assertTrue(again.apply("preferGroup", org.json.JSONObject().put("series", "9nej6").put("group", "")))
+        assertEquals("", prefs().preferredGroup("9nej6"))
+    }
 }

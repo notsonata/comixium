@@ -1,5 +1,7 @@
 package com.notsonata.comixium.ui
 
+import com.notsonata.comixium.ComixiumApplication
+
 import android.text.format.Formatter
 import android.widget.Toast
 import android.view.ViewGroup
@@ -402,6 +404,11 @@ private fun AppContent(engine: WebEngine) {
                         onMobileOptimizations = engine::setMobileOptimizations,
                         onAdBlock = engine::updateAdBlock,
                         onDomain = engine::switchDomain,
+                        background = {
+                            val app = LocalContext.current.applicationContext as ComixiumApplication
+                            NotificationSettings(app.alerts, onChanged = app::syncBackground)
+                            UpdateSettings(app.updater, onChanged = app::syncBackground)
+                        },
                         onClearCache = {
                             clearing = true
                             scope.launch {
@@ -425,6 +432,8 @@ private fun AppContent(engine: WebEngine) {
                         onSettings = { settingsOpen = true },
                         onDownloads = { openDownloads() },
                         scroll = moreScroll,
+                        update = (LocalContext.current.applicationContext as? ComixiumApplication)?.updater?.available?.version,
+                        onUpdate = { (context.applicationContext as? ComixiumApplication)?.updater?.prompt = true },
                     )
                 }
             }
