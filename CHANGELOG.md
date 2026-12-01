@@ -24,6 +24,14 @@ Updates:
 - Update downloads it, checks it's signed with Comixium's key and installs it; Android asks once to allow installs from Comixium, then on Android 12 and later updates install without a confirmation (Comixium closes when it's done: open it again; older Android versions confirm each install)
 - A test build that gets fixes is offered again as a new build of the same version
 - Settings → Updates: turn checks off, include pre-releases, check now; More shows an available update at the top
+- More → About has Check for updates, under the version
+
+Account:
+
+- The account icon in the top bar opens Account settings
+- Account settings fit a phone better: no profile card above them, and plain rows with dividers instead of boxes inside boxes, so the text gets more room
+- More → Profile shows the profile card and the section menu (they were hidden as on the Library tab)
+- Pages opened from More don't show the previous page while loading, and tapping the one already open doesn't load it again
 
 Fixes:
 

@@ -153,7 +153,7 @@ class ChapterAlerts(private val app: Context, private val prefs: SharedPreferenc
     companion object {
         val INTERVALS = listOf(1, 3, 6, 12)
         /** A light page of the site: it has the header bell and little else. */
-        private const val PAGE = "/terms"
+        private const val PAGE = "/privacy"
         private const val TIMEOUT_MS = 60_000L
         private const val MAX_SEEN = 300
         private const val KEY_ENABLED = "alerts_enabled"
