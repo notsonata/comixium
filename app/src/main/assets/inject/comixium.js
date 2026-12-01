@@ -111,7 +111,8 @@
     tapEdges: true, tapPaged: true, tapLayout: 'sides', tapZone: 'medium', invertTaps: false, controlsTap: 'double',
     pinchZoom: true, layout: 'rail', x: 'right', y: 'top', size: 'normal',
     volumeKeys: true, volumeInvert: false, immersive: true, keepOn: true, longPress: true, controlsHide: '',
-    mobile: true, announce: true, share: true
+    mobile: true, announce: true, share: true,
+    preferGroups: {} // "Prefer scanlator": series id -> group
   };
   var DEFAULTS = { layout: 'rail', x: 'right', y: 'top', size: 'normal' };
   var PREFS_KEY = 'comixium.reader';
@@ -130,6 +131,7 @@
     if ((p.announce === true && prefs.announce === false) || p.clearDismissed) saveDismissed([]);
     for (var k in p) {
       if (!Object.prototype.hasOwnProperty.call(prefs, k)) continue;
+      if (k === 'preferGroups') { prefs.preferGroups = p[k] && typeof p[k] === 'object' ? p[k] : {}; continue; }
       prefs[k] = typeof prefs[k] === 'boolean' ? !!p[k] : String(p[k]);
     }
   }
@@ -250,6 +252,9 @@
   // Laid out like the app's own settings: switches for on/off options, segmented choices, and chips
   // for the buttons shown. Rows: [type, pref key, label, hint or options, only-when].
   var SECTIONS = [
+    ['Chapters', [
+      ['prefer', 'preferGroup', 'Prefer scanlator', "This series: Prev and Next open this group's version, or the most liked one when it has none"]
+    ]],
     ['Tapping', [
       ['switch', 'tapPaged', 'Tap to turn pages', 'Paged mode: tap the edges'],
       ['switch', 'tapEdges', 'Tap to scroll', 'Long strip: tap the edges to move a screen'],
@@ -296,6 +301,11 @@
   function esc(t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'); }
   function renderRow(r) {
     var type = r[0], key = r[1];
+    if (type === 'prefer') {
+      return '<div class="cx-row cx-row--choice cx-row--prefer" data-when=""><span class="cx-row__text">' +
+        '<span class="cx-row__label">' + esc(r[2]) + '</span><span class="cx-row__hint">' + esc(r[3]) + '</span>' +
+        '<span class="cx-row__hint cx-prefer-status"></span></span><div class="cx-chips" data-prefer role="radiogroup"></div></div>';
+    }
     if (type === 'switch') {
       return '<div class="cx-row cx-row--switch" role="switch" tabindex="0" data-key="' + key + '" data-when="' + (r[4] || '') + '">' +
         '<span class="cx-row__text"><span class="cx-row__label">' + esc(r[2]) + '</span>' +
@@ -342,8 +352,9 @@
       el.classList.toggle('is-on', on);
       setAttr(el, 'aria-checked', on ? 'true' : 'false');
     }
+    syncPreferChips(box);
     var hidden = hiddenControls();
-    var chips = box.querySelectorAll('.cx-chip');
+    var chips = box.querySelectorAll('.cx-chip[data-check]');
     for (i = 0; i < chips.length; i++) {
       el = chips[i];
       var shown = hidden.indexOf(el.getAttribute('data-check')) < 0;
@@ -363,7 +374,9 @@
     var row = t.closest('.cx-row');
     if (!row || row.classList.contains('is-disabled')) return;
     var chip = t.closest('.cx-chip'), opt = t.closest('.cx-seg__opt');
-    if (chip) {
+    if (chip && chip.hasAttribute('data-group')) {
+      setPreferred(chip.getAttribute('data-group'));
+    } else if (chip) {
       var hidden = hiddenControls(), id = chip.getAttribute('data-check'), at = hidden.indexOf(id);
       if (at >= 0) hidden.splice(at, 1); else hidden.push(id);
       changePref('controlsHide', hidden.join(','));
@@ -390,12 +403,188 @@
       body.appendChild(box);
     }
     if (!box.firstChild) box.innerHTML = renderSettings();
+    askChoice(true); // the groups for "Prefer scanlator"
     syncSettings(box);
     // The site's own "Hide controls: single / double tap" no longer applies (the app handles
     // those taps; see "Show controls with"), so hide it rather than show two settings for one thing.
     var titles = body.querySelectorAll(':scope > .rpage-settings__group > .rpage-settings__title');
     for (var i = 0; i < titles.length; i++) {
       if (/^hide controls$/i.test(titles[i].textContent.trim())) titles[i].parentElement.classList.add('cx-hidden');
+    }
+  }
+
+  // --- Prefer scanlator -------------------------------------------------------------------
+  // Per series, a preferred group: Prev and Next open its version of the chapter, or the most liked
+  // version when it has none. The app looks the versions up (the series page's chapter search, in a
+  // hidden page) and sends where each button goes (setChapterChoice); until then, or without a
+  // preference, the site's own Prev and Next work as usual. Going there loads the page anew,
+  // replacing this one in history as the site's own chapter switch does.
+  var choice = null, asked = '';
+  function readerPath() {
+    var m = /^\/title\/[^/]+\/\d+-chapter-[^/?#]+/.exec(location.pathname);
+    return m ? m[0] : '';
+  }
+  function seriesId() {
+    var m = /^\/title\/([^/-]+)/.exec(location.pathname);
+    return m ? m[1] : '';
+  }
+  function preferredGroup() {
+    var id = seriesId();
+    return (id && prefs.preferGroups && prefs.preferGroups[id]) || '';
+  }
+  function sameGroup(a, b) { return String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase(); }
+  function isOnline() { return !appOffline && navigator.onLine !== false; }
+  function choiceHere() { return choice && choice.path === readerPath() ? choice : null; }
+  /** Asks the app where Prev and Next go: with a preferred group, or for the settings' group list. */
+  function askChoice(always) {
+    var p = readerPath();
+    if (!p || !isReader() || !isOnline() || choiceHere() || asked === p) return;
+    if (!always && !preferredGroup()) return;
+    asked = p;
+    post({ t: 'chapterChoice', path: p });
+  }
+  function currentGroup() {
+    var c = choiceHere();
+    if (c && c.current) return c.current;
+    var g = document.querySelector('.rpage-chap-ending__meta strong');
+    var t = g ? g.textContent.trim() : '';
+    return /^unknown group$/i.test(t) ? '' : t;
+  }
+  function setPreferred(group) {
+    var id = seriesId();
+    if (!id) return;
+    var map = {};
+    for (var k in prefs.preferGroups) map[k] = prefs.preferGroups[k];
+    if (group) map[id] = group; else delete map[id];
+    window.__comixium.setPrefs({ preferGroups: map });
+    post({ t: 'pref', key: 'preferGroup', value: { series: id, group: group || '' } });
+    asked = '';
+    askChoice(true);
+    preferScanlator();
+  }
+  function preferChoices() {
+    var list = [];
+    function add(g) {
+      g = String(g || '').trim();
+      if (!g) return;
+      for (var i = 0; i < list.length; i++) if (sameGroup(list[i], g)) return;
+      list.push(g);
+    }
+    add(currentGroup());
+    var c = choiceHere();
+    if (c && c.groups) c.groups.forEach(add);
+    add(preferredGroup());
+    return list;
+  }
+  function syncPreferChips(box) {
+    var holder = box.querySelector('[data-prefer]');
+    if (!holder) return;
+    var row = holder.closest('.cx-row');
+    var section = row && row.closest('.cx-group');
+    if (section) section.classList.toggle('cx-hidden', !readerPath());
+    var groups = preferChoices();
+    var key = groups.join('\n');
+    if (holder.getAttribute('data-list') !== key) {
+      holder.setAttribute('data-list', key);
+      var out = '<span class="cx-chip" role="radio" tabindex="0" data-group="">' + CHECK_SVG + 'Off</span>';
+      for (var i = 0; i < groups.length; i++) {
+        out += '<span class="cx-chip" role="radio" tabindex="0" data-group="' + esc(groups[i]) + '">' + CHECK_SVG + esc(groups[i]) + '</span>';
+      }
+      holder.innerHTML = out;
+    }
+    var pref = preferredGroup();
+    var chips = holder.querySelectorAll('.cx-chip');
+    for (var j = 0; j < chips.length; j++) {
+      var on = pref ? sameGroup(chips[j].getAttribute('data-group'), pref) : chips[j].getAttribute('data-group') === '';
+      chips[j].classList.toggle('is-on', on);
+      setAttr(chips[j], 'aria-checked', on ? 'true' : 'false');
+    }
+    var status = box.querySelector('.cx-prefer-status');
+    if (status) {
+      var text = !choiceHere() && readerPath() ? (isOnline() ? (asked === readerPath() ? 'Finding the other groups…' : '') : 'Offline: the site picks') : '';
+      if (status.textContent !== text) status.textContent = text;
+    }
+  }
+  /** Where Prev or Next goes for the preferred group, once known. */
+  function pickFor(dir) {
+    var c = choiceHere();
+    if (!preferredGroup() || !c) return null;
+    var pick = c[dir];
+    return pick && pick.path && pick.path !== readerPath() ? pick : null;
+  }
+  // With "Lock to this group" on (the site's default), its own Prev and Next stay in the group of
+  // the chapter shown: when that's where the pick goes anyway, the site switches without a reload.
+  function siteGoesThere(pick) {
+    var lock = true;
+    try { lock = localStorage.getItem('rpage.lockGroup') !== '0'; } catch (e) { /* default */ }
+    if (!lock) return false;
+    var c = choiceHere();
+    return pick.how === 'part' || (pick.how === 'preferred' && c && sameGroup(c.current, pick.group));
+  }
+  function chapterButton(el) {
+    var b = el && el.closest ? el.closest('.rpage-floatctl__btn, .rpage-chap-ending__nav-btn') : null;
+    if (!b) return null;
+    var label = b.getAttribute('aria-label') || '';
+    if (label === 'Next chapter') return { btn: b, dir: 'next' };
+    if (label === 'Previous chapter') return { btn: b, dir: 'prev' };
+    if (b.classList.contains('rpage-chap-ending__nav-btn')) {
+      var t = b.textContent.replace(/\s+/g, ' ').trim();
+      if (/^next\b/i.test(t)) return { btn: b, dir: 'next' };
+      if (/^prev/i.test(t)) return { btn: b, dir: 'prev' };
+    }
+    return null;
+  }
+  function goChapter(dir, e) {
+    var pick = pickFor(dir);
+    if (!pick || siteGoesThere(pick)) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    location.replace(pick.path);
+  }
+  window.addEventListener('click', function (e) {
+    var d = chapterButton(e.target);
+    if (d) goChapter(d.dir, e);
+  }, true);
+  window.addEventListener('keydown', function (e) {
+    if (!isReader() || e.ctrlKey || e.metaKey || e.altKey) return;
+    var t = e.target;
+    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+    var k = String(e.key || '').toLowerCase();
+    if (k === 'n' || k === ']') goChapter('next', e);
+    else if (k === 'b' || k === '[') goChapter('prev', e);
+  }, true);
+  function pickText(pick) {
+    return 'Ch. ' + pick.number + (pick.group ? ' · ' + pick.group : '') + (pick.how === 'liked' ? ' (most liked)' : '');
+  }
+  function preferScanlator() {
+    if (!isReader()) return;
+    askChoice(false);
+    // The site disables Prev or Next when the locked group has no chapter there; another group may.
+    var btns = document.querySelectorAll('.rpage-floatctl__btn, .rpage-chap-ending__nav-btn');
+    for (var i = 0; i < btns.length; i++) {
+      var d = chapterButton(btns[i]);
+      if (!d) continue;
+      var pick = pickFor(d.dir);
+      if (pick && btns[i].disabled) btns[i].disabled = false;
+      if (btns[i].classList.contains('rpage-floatctl__btn')) {
+        var title = pick ? (d.dir === 'next' ? 'Next chapter: ' : 'Previous chapter: ') + pickText(pick) : (d.dir === 'next' ? 'Next chapter' : 'Previous chapter');
+        if (btns[i].title !== title) btns[i].title = title;
+      }
+    }
+    // Under the chapter's end buttons: where Next goes.
+    var next = pickFor('next');
+    var navs = document.querySelectorAll('.rpage-chap-ending__nav');
+    for (var j = 0; j < navs.length; j++) {
+      var note = navs[j].nextElementSibling;
+      if (!note || !note.classList.contains('cx-pick-note')) note = null;
+      if (!next) { if (note) note.remove(); continue; }
+      if (!note) {
+        note = document.createElement('p');
+        note.className = 'cx-pick-note';
+        navs[j].insertAdjacentElement('afterend', note);
+      }
+      var text = 'Next: ' + pickText(next);
+      if (note.textContent !== text) note.textContent = text;
     }
   }
 
@@ -873,6 +1062,7 @@
     readerDownload();
     seriesDownload();
     watchReadEnd();
+    preferScanlator();
     var s = snapshot();
     var key = JSON.stringify(s);
     if (key !== last) { last = key; post(s); }
@@ -1041,6 +1231,13 @@
     setOffline: function (on) {
       appOffline = !!on;
       applyOffline();
+      return true;
+    },
+    setChapterChoice: function (c) {
+      if (!c || c.path !== readerPath()) return false;
+      choice = c;
+      preferScanlator();
+      readerSettingsSections();
       return true;
     },
     setDownloads: function (map) {

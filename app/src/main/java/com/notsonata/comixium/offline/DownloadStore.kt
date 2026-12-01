@@ -148,6 +148,7 @@ class DownloadStore(val root: File) {
             p.setProperty("$i.enc", r.enc)
         }
         p.setProperty("count", responses.size.toString())
+        p.setProperty(EXACT, "true")
         writeProps(File(dir, RESPONSES_FILE), p)
         writeAtomically(File(dir, IMAGES_FILE)) { it.writeText(images.joinToString("\n"), Charsets.UTF_8) }
         writeAtomically(File(dir, ASSETS_FILE)) { it.writeText(assets.joinToString("\n"), Charsets.UTF_8) }
@@ -280,10 +281,21 @@ class DownloadStore(val root: File) {
             complete = p.getProperty("complete") == "true",
             bytes = p.getProperty("bytes")?.toLongOrNull() ?: 0,
             savedAt = p.getProperty("savedAt")?.toLongOrNull() ?: 0,
-            recorded = p.getProperty("recorded") == "true" && File(file.parentFile, PAGE_HTML).isFile,
+            recorded = p.getProperty("recorded") == "true" && File(file.parentFile, PAGE_HTML).isFile && !mangled(file.parentFile),
             next = p.getProperty("next").orEmpty(),
             read = p.getProperty("read") == "true",
         )
+    }
+
+    /**
+     * Saved as text although the site sent binary data (its chapter data since x-enc 3, before
+     * answers were saved byte for byte): the reader can't read it, so the chapter is prepared again.
+     */
+    private fun mangled(dir: File): Boolean {
+        val p = readProps(File(dir, RESPONSES_FILE))
+        if (p.getProperty(EXACT) == "true") return false
+        val n = p.getProperty("count")?.toIntOrNull() ?: 0
+        return (0 until n).any { p.getProperty("$it.type").orEmpty().contains("octet-stream", ignoreCase = true) }
     }
 
     private fun lines(file: File): List<String> =
@@ -298,6 +310,8 @@ class DownloadStore(val root: File) {
         private const val ASSETS_FILE = "assets.txt"
         private const val RESPONSES_FILE = "responses.properties"
         private const val RESPONSE_PREFIX = "response-"
+        /** In responses.properties: the answers were saved byte for byte. */
+        private const val EXACT = "exact"
         /** Not a series: series folders are named by slugs, which start with a letter or digit. */
         private const val ASSETS_DIR = "_assets"
         private const val WALKS_DIR = "_walks"

@@ -3,6 +3,14 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- New chapters of followed series, app updates. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- The background check survives a restart of the phone. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Installing updates downloaded from Comixium's GitHub releases (the user allows it once). -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Android 12+: Comixium updating itself goes in without a second confirmation. -->
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
 
     <application
         android:name=".ComixiumApplication"
@@ -36,6 +44,15 @@
                 <data android:host="www.comix.to" />
             </intent-filter>
         </activity>
+
+        <service
+            android:name=".alerts.BackgroundCheck"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <receiver
+            android:name=".update.Updater$InstallResult"
+            android:exported="false" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

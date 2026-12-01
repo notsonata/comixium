@@ -2,6 +2,34 @@
 
 Each section becomes the notes of the GitHub release for that version.
 
+## 1.10.0
+
+Reader:
+
+- Prefer scanlator, in the reader's settings (Chapters): pick a group for the series, and Prev and Next open that group's version of the chapter; when it doesn't have one, the most liked version instead of the first one listed
+- Unlike "Lock to this group", a missing chapter doesn't stop the reader or skip ahead: it reads that one from another group, then goes back to the preferred group
+- Groups that split a chapter in parts (189 and 189.2) are read through, and another group's version of the same chapter isn't followed by its second half
+- The end of a chapter shows where Next goes ("Next: Ch. 186 · group")
+- The groups to pick from are the ones around the chapter open, found in the background without leaving the page
+
+Notifications:
+
+- New chapters of the series you follow on comix show up as phone notifications, from the site's own notification list (signed in); tap one to open the chapter
+- Checked every 3 hours by default (1, 3, 6 or 12 in Settings → Notifications), only on a connection and when the battery isn't low; each check opens one small page of the site, without images, and nothing runs in between
+- Notifications aren't marked as read on comix
+
+Updates:
+
+- Comixium checks its GitHub releases on launch (at most every few hours) and in the background, and offers a new version once, with its notes
+- Update downloads it, checks it's signed with Comixium's key and installs it; Android asks once to allow installs from Comixium, then on Android 12 and later updates install without a confirmation (Comixium closes when it's done: open it again; older Android versions confirm each install)
+- A test build that gets fixes is offered again as a new build of the same version
+- Settings → Updates: turn checks off, include pre-releases, check now; More shows an available update at the top
+
+Fixes:
+
+- Downloaded chapters open offline again: comix now sends chapter data in a binary form that was saved wrongly, so chapters downloaded since that change opened empty; they're prepared again (images kept) the next time Comixium is open and online
+- Series downloads find chapters with decimal numbers (189.2) right away instead of after a 12-second wait
+
 ## 1.9.0
 
 Downloads:

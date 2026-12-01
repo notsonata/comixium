@@ -44,7 +44,7 @@ data class SeriesWalk(
     val isFull: Boolean get() = limit in 1..saved
 
     /** One row of the series page's chapter list. */
-    data class Row(val path: String, val number: String, val group: String)
+    data class Row(val path: String, val number: String, val group: String, val likes: Int = 0)
 
     sealed interface Choice {
         /** Download this version. */

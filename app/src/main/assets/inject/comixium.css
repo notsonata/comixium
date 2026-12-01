@@ -201,6 +201,21 @@ a[href*="utm_source=comix"] {
 #cx-reader-settings .cx-chip.is-on svg {
   opacity: 1;
 }
+/* Prefer scanlator: group names can be long. */
+#cx-reader-settings [data-prefer] .cx-chip {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+#cx-reader-settings .cx-prefer-status:empty {
+  display: none;
+}
+/* Under the chapter's end buttons: where Next goes with a preferred scanlator. */
+.cx-pick-note {
+  margin: 10px 0 0;
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-3);
+}
 
 /* No sideways stretch when a swipe hits the edge of the page (vertical bounce stays). Android
    stretches sideways only when a page is wider than the screen, so anything that pokes out to the

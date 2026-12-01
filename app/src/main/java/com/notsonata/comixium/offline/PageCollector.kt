@@ -17,6 +17,8 @@ import androidx.webkit.WebViewFeature
 import com.notsonata.comixium.web.AdBlocker
 import com.notsonata.comixium.web.Site
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
@@ -26,15 +28,22 @@ import java.io.ByteArrayInputStream
  * (the site's own reader finds them) plus what that reader needs offline, or a quick look-up for a
  * series download. The WebView sits behind the app's screens: the reader only fills in pages while
  * its page is being drawn, so it has to be attached and visible, just covered.
- * One job at a time, on the main thread.
+ * One job at a time (callers wait their turn), on the main thread.
  */
 class PageCollector(private val app: Context, private val adBlocker: AdBlocker, private val script: String) {
 
     /** What to do on the page; sent to collect.js when it says hello. */
-    data class Job(val mode: String, val number: String = "", val comments: Boolean = false, val have: Collection<String> = emptyList()) {
+    data class Job(
+        val mode: String,
+        val number: String = "",
+        val comments: Boolean = false,
+        val have: Collection<String> = emptyList(),
+        /** "versions": the numbers to search. */
+        val numbers: List<String> = emptyList(),
+    ) {
         fun toJson(): String = JSONObject()
             .put("mode", mode).put("number", number).put("comments", comments)
-            .put("have", org.json.JSONArray(have.toList())).toString()
+            .put("have", org.json.JSONArray(have.toList())).put("numbers", org.json.JSONArray(numbers)).toString()
     }
 
     /** The page, its files and the API answers the reader used, for reading offline. */
@@ -83,8 +92,15 @@ class PageCollector(private val app: Context, private val adBlocker: AdBlocker, 
         context.baseContext = activity ?: app
     }
 
+    /** Callers take turns (series downloads and Prefer scanlator share the finder). */
+    private val turns = Mutex()
+
     /** Runs [job] on [url]; [progress] gets (found, total) as the reader fills pages in. */
-    suspend fun collect(url: String, job: Job, progress: (found: Int, total: Int) -> Unit = { _, _ -> }): Result {
+    suspend fun collect(url: String, job: Job, progress: (found: Int, total: Int) -> Unit = { _, _ -> }): Result =
+        turns.withLock { run(url, job, progress) }
+
+    private suspend fun run(url: String, job: Job, progress: (found: Int, total: Int) -> Unit): Result {
+        uses++
         if (!host.isAttachedToWindow || host.windowVisibility != View.VISIBLE) return Result.NotNow
         val wv = webView ?: create().also { webView = it }
         val done = CompletableDeferred<Result>()
@@ -112,13 +128,23 @@ class PageCollector(private val app: Context, private val adBlocker: AdBlocker, 
         }
     }
 
+    private var uses = 0
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+
+    /** Frees the WebView [afterMs] from now, unless another job has run by then. */
+    fun releaseWhenIdle(afterMs: Long) {
+        val seen = uses
+        main.postDelayed({ if (uses == seen) release() }, afterMs)
+    }
+
     /** The app left the screen: the reader stops filling in pages, so give up for now. */
     fun interrupt() {
         pending?.complete(Result.NotNow)
     }
 
-    /** Frees the WebView when the queue is empty. */
+    /** Frees the WebView when the queue is empty (not while a job runs: that caller frees it later). */
     fun release() {
+        if (turns.isLocked) return
         interrupt()
         webView?.let {
             host.removeView(it)
@@ -174,7 +200,11 @@ class PageCollector(private val app: Context, private val adBlocker: AdBlocker, 
             }
             "answer" -> {
                 val url = o.optString("url")
-                if (Site.isSiteUrl(url)) answers += DownloadStore.Response(url, o.optString("ct"), o.optString("enc"), o.optString("body").toByteArray())
+                // Base64, byte for byte (the chapter data is binary); older scripts sent text.
+                val bytes = o.optString("data").takeIf { it.isNotEmpty() }
+                    ?.let { runCatching { android.util.Base64.decode(it, android.util.Base64.DEFAULT) }.getOrNull() }
+                    ?: o.optString("body").toByteArray()
+                if (Site.isSiteUrl(url)) answers += DownloadStore.Response(url, o.optString("ct"), o.optString("enc"), bytes)
             }
             "document" -> html = o.optString("html")
             "pages" -> {
@@ -197,7 +227,7 @@ class PageCollector(private val app: Context, private val adBlocker: AdBlocker, 
                 val rows = (0 until (arr?.length() ?: 0)).mapNotNull { i ->
                     val r = arr?.optJSONObject(i) ?: return@mapNotNull null
                     val path = r.optString("path")
-                    if (ChapterLink.parse(path) == null) null else SeriesWalk.Row(path, r.optString("number"), r.optString("group"))
+                    if (ChapterLink.parse(path) == null) null else SeriesWalk.Row(path, r.optString("number"), r.optString("group"), r.optInt("likes"))
                 }
                 pending?.complete(Result.Rows(rows))
             }

@@ -17,6 +17,7 @@ const BASE = (process.argv.includes('--base') ? process.argv[process.argv.indexO
 const pageScript = readFileSync(join(inject, 'comixium.js'), 'utf8')
   .replace('__COMIXIUM_CSS__', JSON.stringify(readFileSync(join(inject, 'comixium.css'), 'utf8')));
 const collectScript = readFileSync(join(inject, 'collect.js'), 'utf8');
+const alertsScript = readFileSync(join(inject, 'alerts.js'), 'utf8');
 
 const results = [];
 let section = '';
@@ -24,6 +25,8 @@ let blockedSection = false;
 const check = (name, ok, detail = '', affects = '') =>
   results.push({ section, name, ok: !!ok, skipped: blockedSection, detail, affects });
 const wait = ms => new Promise(r => setTimeout(r, ms));
+/** A saved answer's bytes (base64 from collect.js; the chapter data is binary). */
+const answerBytes = a => a.data !== undefined ? Buffer.from(a.data, 'base64') : a.body;
 /** Polls fn until it returns something truthy or the time is up; returns the last value. */
 async function until(fn, ms = 8000) {
   const end = Date.now() + ms;
@@ -136,6 +139,7 @@ try {
 
   // --- Series page ----------------------------------------------------------------------------
   section = 'Series page';
+  let otherChapter = null;
   const titleHref = await until(() => page.evaluate(() => (document.querySelector('a[href^="/title/"]:not([href*="-chapter-"])') || {}).getAttribute?.('href')), 10000);
   checkData('Series links look like `/title/<slug>`', titleHref && /^\/title\/[^/]+\/?$/.test(titleHref), titleHref || 'none found', 'series detection (share button)');
   if (titleHref) {
@@ -143,6 +147,8 @@ try {
     check('Series header parts (`.mpage__hero-inner`, `.mpage__poster`, `.mpage__title-row`)', await page.$('.mpage__hero-inner .mpage__poster') && await page.$('.mpage__hero-inner .mpage__title-row'), '', 'title beside the cover');
     check('Title sits beside the cover', await page.evaluate(() => { const p = document.querySelector('.mpage__poster'), t = document.querySelector('.mpage__title-row'); if (!p || !t) return false; const a = p.getBoundingClientRect(), b = t.getBoundingClientRect(); return b.left >= a.right - 1 && b.top < a.bottom; }), '', 'title beside the cover');
     const chapterHref = await page.evaluate(() => (document.querySelector('a[href*="-chapter-"]') || {}).getAttribute?.('href'));
+    otherChapter = await page.evaluate(first => [...document.querySelectorAll('a[href*="-chapter-"]')].map(a => (a.getAttribute('href') || '').split(/[?#]/)[0])
+      .find(h => /^\/title\/[^/]+\/\d+-chapter-/.test(h) && h !== (first || '').split(/[?#]/)[0]) || null, chapterHref);
     checkData('Chapter links look like `/title/<slug>/<id>-chapter-<n>`', chapterHref && /^\/title\/[^/]+\/\d+-chapter-[^/?#]+\/?$/.test(chapterHref), chapterHref || 'none found', 'reader mode, Back treating chapters as one page');
     checkData('Chapter rows (`.mchap-item` > `.mchap-row__primary`, `.mchap-bookmark`)', await page.$('.mchap-item a.mchap-row__primary[href*="-chapter-"]') && await page.$('.mchap-item > .mchap-bookmark'), '', 'download buttons on chapter rows');
     checkData('Download button on each chapter row', await until(() => page.evaluate(() => document.querySelectorAll('.mchap-item > .cx-dl').length > 0)), '', 'downloads');
@@ -151,6 +157,8 @@ try {
     checkData('Download tap names the chapter, series and cover', dl && /-chapter-/.test(dl.path) && dl.label && dl.series && dl.cover,
       dl ? JSON.stringify({ path: dl.path, label: dl.label, group: dl.group, series: dl.series }) : 'no message', 'downloads (labels, cover)');
     checkData('Chapter search box and sort (`.mchap-search input`, `.mchap-toolbar__sort`)', await page.$('.mchap-search input') && await page.$('.mchap-toolbar__sort .useg__btn'), '', 'series downloads');
+    const likes = await page.evaluate(() => [...document.querySelectorAll('.mchap-item')].slice(0, 5).map(i => (i.querySelector('.mchap-row__likes') || {}).textContent));
+    checkData('Chapter rows show likes (`.mchap-row__likes`)', likes.length && likes.every(t => /\d/.test(t || '')), likes.join(', '), 'Prefer scanlator (most liked version)');
     check('Download button beside Read (`.mpage__cta`)', await until(() => page.$('.mpage__cta .cx-dl-series')), '', 'series downloads');
     await page.evaluate(() => { window.__msgs.length = 0; document.querySelector('.mpage__cta .cx-dl-series')?.click(); });
     const many = await until(() => page.evaluate(() => window.__msgs.find(m => m.t === 'downloadMany') || null), 4000);
@@ -210,6 +218,28 @@ try {
       }));
       // "Next · Ch. 186"; on the newest chapter just "Next" (no number: the series ends there).
       check('Chapter ending names the group and the chapters around it (`.rpage-chap-ending`)', ending.group && ending.nav.some(t => /^Next\b/.test(t)) && ending.nav.every(t => /^(Prev|Next)\b/.test(t)), JSON.stringify(ending), 'series downloads, "read to the end"');
+      check('Prev / Next chapter buttons (aria-label)', labels.includes('Previous chapter') && labels.includes('Next chapter'), labels.join(', '), 'Prefer scanlator');
+
+      // Prefer scanlator: with a preferred group the page asks the app where Prev and Next go, shows
+      // it, and Next opens the pick (here another chapter of the same series, as if it were the
+      // preferred group's version).
+      // (Opening the settings sheet above already asked, for its list of groups.)
+      const here = await page.evaluate(() => location.pathname);
+      const sid = /^\/title\/([^/-]+)/.exec(here)?.[1] || '';
+      await page.evaluate(id => { const g = {}; g[id] = 'Some Group'; window.__comixium.setPrefs({ preferGroups: g }); }, sid);
+      const asked = await until(() => page.evaluate(() => window.__msgs.find(m => m.t === 'chapterChoice') || null), 3000);
+      check('Prefer scanlator: the page asks where Prev and Next go', asked && asked.path === here, asked ? asked.path : 'no message', 'Prefer scanlator');
+      const other = otherChapter && otherChapter !== here ? otherChapter : '/title/9nej6-return-of-the-blossoming-blade/11686169-chapter-186';
+      await page.evaluate(([path, to]) => window.__comixium.setChapterChoice({ path, current: 'Other Group', groups: ['Other Group', 'Some Group'], prev: null, next: { path: to, number: '9999', group: 'Some Group', how: 'preferred' } }), [here, other]);
+      await wait(400);
+      check('Prefer scanlator: the chapter end says where Next goes', await page.evaluate(() => /Next: Ch\. 9999 · Some Group/.test((document.querySelector('.cx-pick-note') || {}).textContent || '')), '', 'Prefer scanlator');
+      await page.evaluate(() => document.querySelector('.rpage-floatctl button[aria-label="Settings"]')?.click()); await wait(700);
+      check('Prefer scanlator: groups to pick in the reader settings', await page.evaluate(() => [...document.querySelectorAll('[data-prefer] .cx-chip')].map(c => c.textContent + (c.classList.contains('is-on') ? '*' : '')).join(',') === 'Off,Other Group,Some Group*'), '', 'Prefer scanlator');
+      await page.evaluate(() => window.__comixium.closeDialog()); await wait(500);
+      await page.evaluate(() => document.querySelector('.rpage-floatctl button[aria-label="Next chapter"]')?.click());
+      const went = await until(() => page.evaluate(to => location.pathname === to || null, other), 10000);
+      check('Prefer scanlator: Next opens the picked version', went, page.url(), 'Prefer scanlator');
+      await page.evaluate(() => window.__comixium.setPrefs({ preferGroups: {} })).catch(() => {});
     }
 
     // Downloads run collect.js in a page of their own, with every image answered by a placeholder
@@ -251,6 +281,13 @@ try {
     const rows = find.end && find.end.type === 'rows' ? find.end.rows : [];
     checkData('Chapter search finds every version of a number', rows.length && rows.every(r => r.number === '2' && /-chapter-2$/.test(r.path)), rows.map(r => r.group).join(', ') || JSON.stringify(find.end), 'series downloads');
 
+    // Prefer scanlator looks up the versions around a chapter: the numbers below, at and above it.
+    const ver = await collect(series, { mode: 'versions', numbers: ['2', '3', '1'], have: [] });
+    const vrows = ver.end && ver.end.type === 'rows' ? ver.end.rows : [];
+    const bands = new Set(vrows.map(r => Math.floor(parseFloat(r.number))));
+    checkData('Versions around a chapter, with their likes', vrows.length && [1, 2, 3].every(b => bands.has(b)) && vrows.every(r => Number.isInteger(r.likes)),
+      vrows.slice(0, 4).map(r => `${r.number} ${r.group} ${r.likes}`).join(' | ') || JSON.stringify(ver.end), 'Prefer scanlator');
+
     // An early chapter, so it has a next one.
     const saveHref = rows[0]?.path || chapterHref;
     // Series downloads look at each chapter they queue, to learn the number after it.
@@ -286,7 +323,7 @@ try {
         if (q.isNavigationRequest()) return r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: doc.html });
         const asset = assets.get(key(u));
         if (asset) return r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: asset.ct, body: Buffer.from(asset.data, 'base64') });
-        if (/\/api\/v1\/chapters\/\d+/.test(u.pathname)) return r.fulfill({ status: 200, headers: { 'x-enc': chapterAnswer.enc }, contentType: chapterAnswer.type, body: chapterAnswer.body });
+        if (/\/api\/v1\/chapters\/\d+/.test(u.pathname)) return r.fulfill({ status: 200, headers: { 'x-enc': chapterAnswer.enc }, contentType: chapterAnswer.ct, body: answerBytes(chapterAnswer) });
         return r.abort('internetdisconnected');
       });
       const op = await oc.newPage();
@@ -313,7 +350,7 @@ try {
         if (q.isNavigationRequest()) return r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: doc.html });
         const asset = assets.get(key(u));
         if (asset) return r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: asset.ct, body: Buffer.from(asset.data, 'base64') });
-        if (/\/api\/v1\/chapters\/\d+/.test(u.pathname)) return r.fulfill({ status: 200, headers: { 'x-enc': chapterAnswer.enc }, contentType: chapterAnswer.type, body: chapterAnswer.body });
+        if (/\/api\/v1\/chapters\/\d+/.test(u.pathname)) return r.fulfill({ status: 200, headers: { 'x-enc': chapterAnswer.enc }, contentType: chapterAnswer.ct, body: answerBytes(chapterAnswer) });
         if (/^\/api\/v1\/user\/chapters\/\d+\/state$/.test(u.pathname) && q.method() === 'GET') { stateAsked++; return r.fulfill({ status: 200, contentType: 'application/json', body: '{"status":"ok","result":{"liked":false}}' }); }
         return r.abort('internetdisconnected');
       });
@@ -343,6 +380,21 @@ try {
   check('`/browse?q=` searches', await page.evaluate(() => [...document.querySelectorAll('input')].some(i => /solo/i.test(i.value))), '', 'native search');
   await open('/user?tab=titles');
   check('Logged out `/user` redirects home', /\/home\/?$|\/$/.test(new URL(page.url()).pathname), page.url(), 'Library/History log-in prompt');
+
+  // --- New-chapter notifications ----------------------------------------------------------------
+  // The background check loads /terms with alerts.js and reads the header bell (signed in only).
+  // Signed out here, so this checks the page and the login detection the script starts with.
+  section = 'Notifications';
+  {
+    const ac = await browser.newContext({ userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36', viewport: { width: 412, height: 915 } });
+    await ac.addInitScript({ content: 'window.__got=null;window.ComixiumAlerts={postMessage:function(s){window.__got=JSON.parse(s);}};' + alertsScript });
+    const ap = await ac.newPage();
+    await ap.goto(BASE + '/terms', { waitUntil: 'domcontentloaded', timeout: 30000 }).catch(() => {});
+    const got = await until(() => ap.evaluate(() => window.__got), 30000);
+    if (got && got.auth === 'check') blockedSection = true;
+    check('The check page (`/terms`) has the header and reads the login state', got && got.auth === 'out', got ? JSON.stringify(got) : 'no answer', 'new-chapter notifications');
+    await ac.close();
+  }
 } catch (e) {
   check('Check script ran to the end', false, String(e && e.stack || e));
 } finally {

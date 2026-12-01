@@ -48,7 +48,7 @@ class WebTab(
     val startPath: String?,
     private val engine: WebEngine,
     /** Open downloaded chapters from disk even when online (the Downloaded screen's reader). */
-    private val preferOffline: Boolean = false,
+    val preferOffline: Boolean = false,
 ) {
     var url by mutableStateOf<String?>(null)
         private set
@@ -302,6 +302,11 @@ class WebTab(
     private fun onMessage(json: String) {
         if (PageState.type(json) == "pref") {
             runCatching { org.json.JSONObject(json) }.getOrNull()?.let { engine.onPagePref(it.optString("key"), it.opt("value")) }
+            return
+        }
+        if (PageState.type(json) == "chapterChoice") {
+            val o = runCatching { org.json.JSONObject(json) }.getOrNull() ?: return
+            engine.onChapterChoiceWanted(this, o.optString("path"))
             return
         }
         if (PageState.type(json) == "readEnd") {
