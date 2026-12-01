@@ -256,7 +256,7 @@
   // for the buttons shown. Rows: [type, pref key, label, hint or options, only-when].
   var SECTIONS = [
     ['Chapters', [
-      ['prefer', 'preferGroup', 'Prefer scanlator', "This series: Prev and Next open this group's version, or the most liked one when it has none"]
+      ['prefer', 'preferGroup', 'Prefer scanlator', '']
     ]],
     ['Tapping', [
       ['switch', 'tapPaged', 'Tap to turn pages', 'Paged mode: tap the edges'],
@@ -305,9 +305,9 @@
   function renderRow(r) {
     var type = r[0], key = r[1];
     if (type === 'prefer') {
-      return '<div class="cx-row cx-row--choice cx-row--prefer" data-when=""><span class="cx-row__text">' +
-        '<span class="cx-row__label">' + esc(r[2]) + '</span><span class="cx-row__hint">' + esc(r[3]) + '</span>' +
-        '<span class="cx-row__hint cx-prefer-status"></span></span><div class="cx-chips" data-prefer role="radiogroup"></div></div>';
+      return '<div class="cx-row cx-row--switch cx-row--prefer" role="switch" tabindex="0" data-prefer-toggle data-when="">' +
+        '<span class="cx-row__text"><span class="cx-row__label">' + esc(r[2]) + '</span>' +
+        '<span class="cx-row__hint cx-prefer-hint"></span></span><span class="cx-switch" aria-hidden="true"></span></div>';
     }
     if (type === 'switch') {
       return '<div class="cx-row cx-row--switch" role="switch" tabindex="0" data-key="' + key + '" data-when="' + (r[4] || '') + '">' +
@@ -355,7 +355,7 @@
       el.classList.toggle('is-on', on);
       setAttr(el, 'aria-checked', on ? 'true' : 'false');
     }
-    syncPreferChips(box);
+    syncPreferRow(box);
     var hidden = hiddenControls();
     var chips = box.querySelectorAll('.cx-chip[data-check]');
     for (i = 0; i < chips.length; i++) {
@@ -377,8 +377,8 @@
     var row = t.closest('.cx-row');
     if (!row || row.classList.contains('is-disabled')) return;
     var chip = t.closest('.cx-chip'), opt = t.closest('.cx-seg__opt');
-    if (chip && chip.hasAttribute('data-group')) {
-      setPreferred(chip.getAttribute('data-group'));
+    if (row.hasAttribute('data-prefer-toggle')) {
+      togglePrefer();
     } else if (chip) {
       var hidden = hiddenControls(), id = chip.getAttribute('data-check'), at = hidden.indexOf(id);
       if (at >= 0) hidden.splice(at, 1); else hidden.push(id);
@@ -466,8 +466,10 @@
   function currentGroup() {
     var c = choiceHere();
     if (c && c.current) return c.current;
-    var g = document.querySelector('.rpage-chap-ending__meta strong');
-    var t = g ? g.textContent.trim() : '';
+    // The chapter list marks the chapter open; the chapter's end names its group.
+    var g = document.querySelector('.rpage-chaplist__item.is-active .rpage-chaplist__group') ||
+      document.querySelector('.rpage-chap-ending__meta strong');
+    var t = g ? g.textContent.replace(/\s+/g, ' ').trim() : '';
     return /^unknown group$/i.test(t) ? '' : t;
   }
   function setPreferred(group) {
@@ -482,71 +484,82 @@
     askChoice(true);
     preferScanlator();
   }
-  function preferChoices() {
-    var list = [];
-    function add(g) {
-      g = String(g || '').trim();
-      if (!g) return;
-      for (var i = 0; i < list.length; i++) if (sameGroup(list[i], g)) return;
-      list.push(g);
-    }
-    add(currentGroup());
-    var c = choiceHere();
-    if (c && c.groups) c.groups.forEach(add);
-    add(preferredGroup());
-    return list;
+  // "Prefer this group" and the site's "Lock to this group" are one or the other (or neither).
+  function siteLockInput() {
+    return document.querySelector('.rpage-modal--chaplist .rpage-chaplist__lock:not(.cx-chaplist-prefer) input');
   }
-  // The same choice in the reader's chapter list, under the site's "Lock to this group".
+  function siteLockOff() {
+    try { localStorage.setItem('rpage.lockGroup', '0'); } catch (e) { /* private mode */ }
+    var input = siteLockInput();
+    if (input && input.checked) input.click();
+  }
+  /** Prefer this chapter's group, or stop preferring. */
+  function togglePrefer() {
+    if (preferredGroup()) { setPreferred(''); return; }
+    var g = currentGroup();
+    if (!g) return;
+    setPreferred(g);
+    siteLockOff();
+  }
+  document.addEventListener('click', function (e) {
+    var lock = e.target && e.target.closest ? e.target.closest('.rpage-chaplist__lock:not(.cx-chaplist-prefer)') : null;
+    if (!lock) return;
+    setTimeout(function () {
+      var input = siteLockInput();
+      if (input && input.checked && preferredGroup()) setPreferred('');
+    }, 0);
+  }, true);
+  var CHECK_11 = '<svg viewBox="0 0 24 24" width="11" height="11" aria-hidden="true"><path d="M20 6 9 17l-5-5" fill="none" ' +
+    'stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  function preferLabel(group) {
+    var pref = preferredGroup();
+    return pref && !sameGroup(pref, currentGroup()) ? 'Prefer ' + pref + ' when prev, next chap' : 'Prefer this group when prev, next chap';
+  }
+  // In the reader's chapter list, under the site's "Lock to this group", made the same way.
   function chapterListPrefer() {
-    var lock = document.querySelector('.rpage-modal--chaplist .rpage-chaplist__lock');
+    var lock = document.querySelector('.rpage-modal--chaplist .rpage-chaplist__lock:not(.cx-chaplist-prefer)');
     if (!lock || !readerPath()) return;
-    var box = lock.nextElementSibling;
-    if (!box || !box.classList.contains('cx-chaplist-prefer')) {
-      box = document.createElement('div');
-      box.className = 'cx-chaplist-prefer';
-      box.innerHTML = '<span class="cx-chaplist-prefer__label">Prefer scanlator</span>' +
-        '<span class="cx-chaplist-prefer__hint">This series: Prev and Next open this group\'s version, or the most liked one when it has none</span>' +
-        '<span class="cx-chaplist-prefer__hint cx-prefer-status"></span><div class="cx-chips" data-prefer role="radiogroup"></div>';
-      box.addEventListener('click', function (e) {
-        var chip = e.target && e.target.closest ? e.target.closest('.cx-chip[data-group]') : null;
-        if (!chip) return;
+    var row = lock.nextElementSibling;
+    if (!row || !row.classList.contains('cx-chaplist-prefer')) {
+      row = document.createElement('label');
+      row.className = 'rpage-chaplist__lock cx-chaplist-prefer';
+      row.setAttribute('role', 'checkbox');
+      row.innerHTML = '<span class="rpage-chaplist__lock-box" aria-hidden="true"></span><span class="cx-chaplist-prefer__text"></span>';
+      row.addEventListener('click', function (e) {
         e.preventDefault();
         e.stopPropagation();
-        setPreferred(chip.getAttribute('data-group'));
+        togglePrefer();
       });
-      lock.insertAdjacentElement('afterend', box);
+      lock.insertAdjacentElement('afterend', row);
+      // Preferring turns the lock off, also when it was set from the reader settings (once, as
+      // the list opens: a tap on the lock afterwards turns preferring off instead).
+      if (preferredGroup()) siteLockOff();
     }
-    askChoice(true);
-    syncPreferChips(box);
+    askChoice(true); // this chapter's group, for "this group"
+    var on = !!preferredGroup();
+    row.classList.toggle('is-on', on);
+    setAttr(row, 'aria-checked', on ? 'true' : 'false');
+    var box = row.querySelector('.rpage-chaplist__lock-box');
+    if (box && (box.innerHTML !== '') !== on) box.innerHTML = on ? CHECK_11 : '';
+    var text = row.querySelector('.cx-chaplist-prefer__text');
+    var label = preferLabel();
+    if (text && text.textContent !== label) text.textContent = label;
+    row.classList.toggle('is-disabled', !on && !currentGroup());
   }
-  function syncPreferChips(box) {
-    var holder = box.querySelector('[data-prefer]');
-    if (!holder) return;
-    var row = holder.closest('.cx-row');
-    var section = row && row.closest('.cx-group');
+  /** The switch in the reader settings. */
+  function syncPreferRow(box) {
+    var row = box.querySelector('[data-prefer-toggle]');
+    if (!row) return;
+    var section = row.closest('.cx-group');
     if (section) section.classList.toggle('cx-hidden', !readerPath());
-    var groups = preferChoices();
-    var key = groups.join('\n');
-    if (holder.getAttribute('data-list') !== key) {
-      holder.setAttribute('data-list', key);
-      var out = '<span class="cx-chip" role="radio" tabindex="0" data-group="">' + CHECK_SVG + 'Off</span>';
-      for (var i = 0; i < groups.length; i++) {
-        out += '<span class="cx-chip" role="radio" tabindex="0" data-group="' + esc(groups[i]) + '">' + CHECK_SVG + esc(groups[i]) + '</span>';
-      }
-      holder.innerHTML = out;
-    }
-    var pref = preferredGroup();
-    var chips = holder.querySelectorAll('.cx-chip');
-    for (var j = 0; j < chips.length; j++) {
-      var on = pref ? sameGroup(chips[j].getAttribute('data-group'), pref) : chips[j].getAttribute('data-group') === '';
-      chips[j].classList.toggle('is-on', on);
-      setAttr(chips[j], 'aria-checked', on ? 'true' : 'false');
-    }
-    var status = box.querySelector('.cx-prefer-status');
-    if (status) {
-      var text = !choiceHere() && readerPath() ? (isOnline() ? (asked === readerPath() ? 'Finding the other groups…' : '') : 'Offline: the site picks') : '';
-      if (status.textContent !== text) status.textContent = text;
-    }
+    var pref = preferredGroup(), cur = currentGroup();
+    setAttr(row, 'aria-checked', pref ? 'true' : 'false');
+    row.classList.toggle('is-disabled', !pref && !cur);
+    var hint = row.querySelector('.cx-prefer-hint');
+    var text = pref ? pref + ": Prev and Next open its version of each chapter, or the most liked one when it has none"
+      : cur ? "Prev and Next open this chapter's group (" + cur + ") when it has the chapter, else the most liked version. Turns off Lock to this group"
+        : (isOnline() ? 'Finding this chapter\'s group…' : 'Offline: the site picks');
+    if (hint && hint.textContent !== text) hint.textContent = text;
   }
   /** Where Prev or Next goes for the preferred group, once known. */
   function pickFor(dir) {
@@ -1207,16 +1220,98 @@
     var orig = history[m];
     history[m] = function () {
       var r = orig.apply(this, arguments);
+      // The router names each page it shows (history.state.id); kept with the cached page.
+      var st = arguments[0], hit = pageCache[location.pathname + location.search];
+      if (m === 'replaceState' && hit && st && st.id != null) hit.id = st.id;
       // The site's link handling shows its progress bar, then sets the new address.
       if (m === 'pushState' && document.getElementById('turbo-progress-bar') && arguments[2] != null) {
         var to = new URL(String(arguments[2]), location.href);
-        if (to.origin === location.origin) showSkeleton(to.pathname + to.search);
+        if (to.origin === location.origin) { showSkeleton(to.pathname + to.search); skelBorn = performance.now(); }
       }
       schedule();
       return r;
     };
   });
-  window.addEventListener('popstate', function () { hideSkeleton(); schedule(); });
+  // Back within the page: the site redraws a page it has cached at once (no skeleton needed); one it
+  // hasn't is fetched like a link, and the skeleton just shown for it stays.
+  var skelBorn = 0;
+  window.addEventListener('popstate', function () {
+    if (skel && performance.now() - skelBorn > 100) hideSkeleton();
+    schedule();
+  });
+  // A page brought back from the back-forward cache shouldn't come back covered.
+  window.addEventListener('pageshow', function (e) { if (e.persisted) hideSkeleton(); });
+
+  // --- Page cache: pages seen in the last few minutes open at once ---------------------------
+  // The site's router keeps the pages you've seen, but only for Back; opening the same page again
+  // from a link fetches it in full. Each page drawn is kept here (its data, title, body class and
+  // the router's id for it) for a few minutes, and a link to one opens it from memory, the way the
+  // router redraws a cached page: same data, same event (turbo:initial-updated). Chapters aren't
+  // kept (the reader loads its own data and is handled by downloads).
+  var PAGE_TTL = 3 * 60 * 1000, PAGE_MAX = 30;
+  var pageCache = {};
+  function rememberPage() {
+    var d = document.getElementById('initial-data');
+    if (!d || !d.textContent || skeletonKind(location.pathname) === 'chapter') return;
+    var key = location.pathname + location.search, prev = pageCache[key];
+    pageCache[key] = {
+      title: document.title, data: d.textContent, cls: document.body ? document.body.className : '',
+      id: history.state && history.state.id != null ? history.state.id : null,
+      // Opened from memory (same data): it keeps its age, so it still expires.
+      at: prev && prev.data === d.textContent ? prev.at : Date.now()
+    };
+    var keys = Object.keys(pageCache), now = Date.now();
+    for (var i = 0; i < keys.length; i++) if (now - pageCache[keys[i]].at > PAGE_TTL) delete pageCache[keys[i]];
+    keys = Object.keys(pageCache);
+    if (keys.length > PAGE_MAX) {
+      keys.sort(function (a, b) { return pageCache[a].at - pageCache[b].at; });
+      for (var j = 0; j < keys.length - PAGE_MAX; j++) delete pageCache[keys[j]];
+    }
+  }
+  function cachedPage(url) {
+    var hit = pageCache[url.pathname + url.search];
+    return hit && Date.now() - hit.at <= PAGE_TTL ? hit : null;
+  }
+  function restorePage(url, hit) {
+    hideSkeleton();
+    history.pushState(hit.id != null ? { id: hit.id, title: hit.title, url: url.href } : {}, '', url.href);
+    document.title = hit.title;
+    var d = document.getElementById('initial-data');
+    if (d) d.textContent = hit.data;
+    if (document.body) document.body.className = hit.cls;
+    window.dispatchEvent(new CustomEvent('turbo:initial-updated'));
+    window.scrollTo(0, 0);
+    schedule();
+  }
+  window.addEventListener('click', function (e) {
+    if (e.defaultPrevented || e.button > 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+    if (!a || a.getAttribute('target') === '_blank' || a.hasAttribute('download') || a.classList.contains('no-turbo')) return;
+    var url = new URL(a.getAttribute('href'), location.href);
+    if (url.origin !== location.origin || url.hash || url.pathname + url.search === location.pathname + location.search) return;
+    if (skeletonKind(url.pathname) === 'chapter') return;
+    var hit = cachedPage(url);
+    if (!hit) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    restorePage(url, hit);
+  }, true);
+
+  /**
+   * The app is about to go back [delta] entries to [url]. Within this page the site redraws it from
+   * its cache; to another page (one loaded in full), this page is covered with its skeleton until
+   * that one has loaded. Uses the Navigation API to tell the two apart.
+   */
+  function prepareBack(delta, url) {
+    try {
+      var nav = window.navigation;
+      if (!nav || !nav.currentEntry) return false;
+      var entry = nav.entries()[nav.currentEntry.index + delta];
+      if (entry && entry.sameDocument) return false;
+      var to = new URL(String(url || (entry && entry.url) || '/'), location.href);
+      return showSkeleton(to.pathname + to.search, true);
+    } catch (e) { return false; }
+  }
 
   // --- Offline: the site says "Http Error" for every request that gets no answer --------------
   // Signed in, a downloaded chapter read offline asks the account API over and over (state,
@@ -1259,7 +1354,7 @@
     }
   }
   new MutationObserver(function (records) {
-    var urgent = false;
+    var urgent = false, pageChanged = false;
     for (var i = 0; i < records.length; i++) {
       var added = records[i].addedNodes;
       for (var j = 0; j < added.length; j++) {
@@ -1271,6 +1366,7 @@
         else markToasts(n);
         if (n.matches('aside.announce, .share-block.social-share') || n.querySelector('aside.announce, .share-block.social-share')) homeBlocks(n.parentElement || n);
       }
+      if (records[i].target && records[i].target.id === 'initial-data') pageChanged = true;
       var removed = records[i].removedNodes;
       for (var k = 0; k < removed.length && !urgent; k++) {
         var m = removed[k];
@@ -1278,6 +1374,7 @@
       }
     }
     // Popups opening or closing are reported right away, so Back knows about them immediately.
+    if (pageChanged) rememberPage();
     if (urgent) { readerSettingsSections(); chapterListPrefer(); setTimeout(report, 0); }
     schedule();
   }).observe(document, { childList: true, subtree: true });
@@ -1288,6 +1385,7 @@
     addStyle();
     var traps = document.querySelectorAll('body > a');
     for (var i = 0; i < traps.length; i++) if (isTrap(traps[i])) zap(traps[i]);
+    rememberPage();
     report();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', onReady);
@@ -1350,6 +1448,7 @@
     readerStep: readerStep,
     /** The app is about to load [path] in this tab: cover the current page with its skeleton. */
     showSkeleton: function (path) { return showSkeleton(path, true); },
+    prepareBack: function (delta, url) { return prepareBack(delta, url); },
     setPrefs: function (p) {
       setPrefsFrom(p);
       try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch (e) { /* private mode */ }

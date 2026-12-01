@@ -6,12 +6,11 @@ Each section becomes the notes of the GitHub release for that version.
 
 Reader:
 
-- Prefer scanlator, in the reader's settings (Chapters): pick a group for the series, and Prev and Next open that group's version of the chapter; when it doesn't have one, the most liked version instead of the first one listed
+- "Prefer this group when prev, next chap" in the reader's chapter list, under "Lock to this group" (also a switch in the reader settings, Chapters): Prev and Next open that group's version of the chapter; when it doesn't have one, the most liked version instead of the first one listed
+- Prefer and Lock are one or the other: turning one on turns the other off, and both can be off; the choice is kept per series
 - Unlike "Lock to this group", a missing chapter doesn't stop the reader or skip ahead: it reads that one from another group, then goes back to the preferred group
 - Groups that split a chapter in parts (189 and 189.2) are read through, and another group's version of the same chapter isn't followed by its second half
 - The end of a chapter shows where Next goes ("Next: Ch. 186 · group")
-- Also in the reader's chapter list, under "Lock to this group"
-- The groups to pick from are the ones around the chapter open, found in the background without leaving the page
 
 Notifications:
 
@@ -24,13 +23,16 @@ Updates:
 
 - Comixium checks its GitHub releases on launch (at most every few hours) and in the background, and offers a new version once, with its notes
 - Update downloads it, checks it's signed with Comixium's key and installs it; Android asks once to allow installs from Comixium, then on Android 12 and later updates install without a confirmation (Comixium closes when it's done: open it again; older Android versions confirm each install)
-- With Pre-releases on (Settings → Updates), builds not tested on a phone yet are offered too, and a test build that gets fixes is offered again as a new build of the same version; with it off, only tested versions are offered
+- Builds for testing are betas (1.10.0-beta.1, then beta.2 with the next fixes); the release drops the suffix
+- With Pre-releases on (Settings → Updates), betas are offered too; with it off, only tested releases
 - Settings → Updates: turn checks off, include pre-releases, check now; More shows an available update at the top
 - More → About has Check for updates, under the version
 
 Browsing:
 
 - Opening a manga (or any page) switches at once to a skeleton of it while it loads, instead of keeping the old page on screen until the new one is ready; pages opened by the app (search results, More) do the same
+- Pages seen in the last 3 minutes open at once from memory: Back, then the same manga again, doesn't wait
+- Back to a page the site reloads in full shows its skeleton right away instead of the page you're leaving
 
 Account:
 

@@ -100,9 +100,18 @@ jobs:
           gh release delete latest --yes --cleanup-tag || true
           # A merge that doesn't bump the version rebuilds that version's release on the new commit.
           gh release delete "v${VERSION}" --yes --cleanup-tag || true
+          base="${VERSION%%-beta.*}"
+          if [ "$base" != "$VERSION" ]; then
+            # A beta: a pre-release of the same version without the suffix (from before betas were
+            # numbered) would count as newer than every beta, so it goes.
+            if [ "$(gh release view "v${base}" --json isPrerelease --jq .isPrerelease 2>/dev/null)" = "true" ]; then
+              gh release delete "v${base}" --yes --cleanup-tag || true
+            fi
+          fi
           scripts/release-notes.sh "$VERSION" "$GITHUB_SHA" > notes.md
-          # Untested versions go out as pre-releases, so "latest" stays on the newest tested build.
-          if grep -qxF "$VERSION" .github/tested-versions; then
+          # Betas, and versions not tested yet, go out as pre-releases, so "latest" stays on the newest
+          # tested build.
+          if [ "$base" = "$VERSION" ] && grep -qxF "$VERSION" .github/tested-versions; then
             kind=(--latest)
           else
             kind=(--prerelease --latest=false)
