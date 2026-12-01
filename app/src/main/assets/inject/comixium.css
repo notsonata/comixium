@@ -386,7 +386,7 @@ html[data-cx-size="large"] .rpage-floatctl__chap { font-size: var(--text-base) !
    don't flash in and out, e.g. when the site redraws the home page on Back. */
 aside.announce:not(.cx-checked),
 html[data-cx-no-announce] aside.announce,
-html[data-cx-no-share] .share-block.social-share {
+html[data-cx-no-share] .main-col > .share-block.social-share {
   display: none !important;
 }
 
@@ -804,3 +804,113 @@ html[data-cx-mobile] .mpage__badges {
 
 /* The site's "Http Error" toasts while offline (see applyOffline in comixium.js). */
 html[data-cx-offline] .toast.cx-net-error { display: none !important; }
+
+/* --- Page changes: a skeleton shaped like the next page, until the site has drawn it --------- */
+#cx-skeleton {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  overflow: hidden;
+  padding: 16px;
+  background: var(--bg);
+  pointer-events: none;
+}
+#cx-skeleton i,
+#cx-skeleton .cx-skel__poster,
+#cx-skeleton .cx-skel__cover,
+#cx-skeleton .cx-skel__page {
+  display: block;
+  border-radius: 6px;
+  background: var(--surface-2, var(--surface));
+  animation: cx-skel-pulse 1.1s ease-in-out infinite;
+}
+#cx-skeleton i {
+  height: 14px;
+  margin: 0 0 10px;
+}
+#cx-skeleton i.sm {
+  height: 10px;
+  margin-bottom: 8px;
+}
+@keyframes cx-skel-pulse {
+  50% { opacity: 0.5; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #cx-skeleton i,
+  #cx-skeleton .cx-skel__poster,
+  #cx-skeleton .cx-skel__cover,
+  #cx-skeleton .cx-skel__page { animation: none; }
+}
+/* Series page: cover and title, the Read / Download buttons, synopsis, chapter rows. */
+.cx-skel__hero {
+  display: flex;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+#cx-skeleton .cx-skel__poster {
+  flex: 0 0 112px;
+  height: 160px;
+  border-radius: 8px;
+}
+.cx-skel__lines {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-top: 4px;
+}
+.cx-skel__lines i:nth-child(2) {
+  margin-bottom: 18px !important;
+}
+#cx-skeleton .cx-skel__cta i {
+  height: 44px;
+  border-radius: 8px;
+  margin: 0 0 10px;
+}
+.cx-skel__actions {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+#cx-skeleton .cx-skel__actions i {
+  flex: 0 0 38px;
+  height: 38px;
+  border-radius: 8px;
+  margin: 0;
+}
+#cx-skeleton .cx-skel__actions i:first-child {
+  flex: 1 1 auto;
+}
+.cx-skel__para {
+  margin-bottom: 22px;
+}
+.cx-skel__row {
+  padding: 12px 0 4px;
+  border-bottom: 1px solid color-mix(in srgb, var(--text) 7%, transparent);
+}
+/* Chapter: the reader's dark page with page blocks. */
+#cx-skeleton.cx-skel--chapter {
+  padding: 0;
+  background: var(--reader-bg, #000);
+}
+#cx-skeleton .cx-skel__page {
+  width: 100%;
+  aspect-ratio: 0.7;
+  border-radius: 0;
+  margin-bottom: 6px;
+  background: color-mix(in srgb, var(--text) 6%, var(--reader-bg, #000));
+}
+/* Anything else: a heading and a grid of covers. */
+.cx-skel__title {
+  margin: 4px 0 16px;
+}
+#cx-skeleton .cx-skel__title i {
+  height: 20px;
+}
+.cx-skel__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+#cx-skeleton .cx-skel__cover {
+  aspect-ratio: 2 / 3;
+  margin-bottom: 8px;
+}

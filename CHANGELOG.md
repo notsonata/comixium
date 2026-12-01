@@ -28,6 +28,10 @@ Updates:
 - Settings → Updates: turn checks off, include pre-releases, check now; More shows an available update at the top
 - More → About has Check for updates, under the version
 
+Browsing:
+
+- Opening a manga (or any page) switches at once to a skeleton of it while it loads, instead of keeping the old page on screen until the new one is ready; pages opened by the app (search results, More) do the same
+
 Account:
 
 - The account icon in the top bar opens Account settings

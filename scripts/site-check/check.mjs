@@ -144,6 +144,11 @@ try {
   const titleHref = await until(() => page.evaluate(() => (document.querySelector('a[href^="/title/"]:not([href*="-chapter-"])') || {}).getAttribute?.('href')), 10000);
   checkData('Series links look like `/title/<slug>`', titleHref && /^\/title\/[^/]+\/?$/.test(titleHref), titleHref || 'none found', 'series detection (share button)');
   if (titleHref) {
+    // Opening a series from a page: the site fetches the next page before swapping it in; the page
+    // script covers the old page with a skeleton at once (on the site's pushState) until then.
+    const shown = await page.evaluate(href => { document.querySelector(`a[href="${href}"]`)?.click(); return !!document.getElementById('cx-skeleton'); }, titleHref).catch(() => false);
+    const swapped = await until(() => page.evaluate(() => !!document.querySelector('.mpage__hero-inner') && !document.getElementById('cx-skeleton')), 15000);
+    checkData('Opening a series shows its skeleton at once, until the site draws it (`#turbo-progress-bar`, `#initial-data`)', shown && swapped, JSON.stringify({ shown, swapped: !!swapped }), 'page changes without waiting on the old page');
     await open(titleHref);
     check('Series header parts (`.mpage__hero-inner`, `.mpage__poster`, `.mpage__title-row`)', await page.$('.mpage__hero-inner .mpage__poster') && await page.$('.mpage__hero-inner .mpage__title-row'), '', 'title beside the cover');
     check('Title sits beside the cover', await page.evaluate(() => { const p = document.querySelector('.mpage__poster'), t = document.querySelector('.mpage__title-row'); if (!p || !t) return false; const a = p.getBoundingClientRect(), b = t.getBoundingClientRect(); return b.left >= a.right - 1 && b.top < a.bottom; }), '', 'title beside the cover');
