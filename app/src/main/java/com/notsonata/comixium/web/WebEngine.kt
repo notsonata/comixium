@@ -71,6 +71,9 @@ class WebEngine(private val app: Application) {
         }
     }
 
+    /** An account page asked for the app's Library or History tab ("library" / "history"). */
+    var tabRequest by mutableStateOf<String?>(null)
+
     /** A downloaded (or downloading) chapter whose button was tapped: the UI offers what to do with it. */
     var downloadPrompt by mutableStateOf<ChapterLink?>(null)
 

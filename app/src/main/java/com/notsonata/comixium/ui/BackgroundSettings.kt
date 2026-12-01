@@ -34,6 +34,11 @@ fun NotificationSettings(alerts: ChapterAlerts, onChanged: () -> Unit) {
         if (Build.VERSION.SDK_INT >= 33 && !Notify.allowed(context)) ask.launch(Manifest.permission.POST_NOTIFICATIONS)
         else openNotificationSettings(context)
     }
+    // Turning New chapters on explains what the notifications are for before Android asks.
+    var explain by remember { mutableStateOf(false) }
+    if (explain) {
+        NotificationExplainer(alerts.intervalHours, onAllow = { explain = false; allow() }, onNotNow = { explain = false })
+    }
     Section("NOTIFICATIONS") {
         val last = alerts.lastChecked.takeIf { it > 0 }?.let {
             " Last check " + DateUtils.getRelativeTimeSpanString(it, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS) + ": " + alerts.lastResult.lowercase()
@@ -46,7 +51,7 @@ fun NotificationSettings(alerts: ChapterAlerts, onChanged: () -> Unit) {
             onChange = {
                 alerts.updateEnabled(it)
                 onChanged()
-                if (it && !Notify.allowed(context)) allow()
+                if (it && !Notify.allowed(context)) explain = true
             },
         )
         Choice(

@@ -118,6 +118,8 @@ part; set from the reader settings' Chapters section):
    to `location.replace` the picked chapter (the site's own switch replaces history too). When the
    site's lock already goes there (same group), it's left to the site, which switches without a
    reload. A button the site disabled is enabled when there's a pick.
+4. The choice is in the reader settings' Chapters section and in the reader's chapter list, under
+   the site's "Lock to this group" (`.cx-chaplist-prefer` after `.rpage-chaplist__lock`).
 
 ### Notifications and updates
 
@@ -130,7 +132,9 @@ part; set from the reader settings' Chapters section):
   fonts or ads, and `assets/inject/alerts.js` reads the bell: the unread count from its label, then
   the popover's unread items (up to five). Opening the popover marks nothing read. Items not seen
   before become notifications (`Notify`), opening the chapter in the app. A signed-out answer is
-  remembered, and checks wait until a page reports a login again.
+  remembered, and checks wait until a page reports a login again. On Android 13+ the app explains
+  the notifications in its own dialog first (once, when signed in, or when New chapters is turned on);
+  Android's permission prompt only follows Allow.
 - **Updates** (`update/`): `Releases` (pure, unit-tested) reads GitHub's releases API and picks the
   update: a higher version, or the same version built from another commit after this build's commit
   (fixes to an untested version rebuild it; `BuildConfig.COMMIT` and `COMMIT_TIME` come from git at
@@ -140,6 +144,17 @@ part; set from the reader settings' Chapters section):
   (`USER_ACTION_NOT_REQUIRED` with `UPDATE_PACKAGES_WITHOUT_USER_ACTION`, so on Android 12+ a
   self-update needs no confirmation once installs from Comixium are allowed). Debug builds don't
   check.
+
+### Home page blocks and account pages
+
+- Announcements (`aside.announce`) are hidden by the stylesheet until the page script has checked
+  them against the dismissed list (`cx-checked`), and the check runs as soon as one is added, so a
+  dismissed one never shows when the site redraws the page on Back. With announcements or the share
+  bar (`.share-block.social-share`) turned off, `<html>` carries `data-cx-no-announce` /
+  `data-cx-no-share` from the first frame.
+- In the account pages' menu (`.umenu__item`), Followed Titles and Read History send `appTab`: the
+  app opens its Library or History tab instead, and Back from its top level returns to the account
+  page.
 
 ### Ad blocking
 

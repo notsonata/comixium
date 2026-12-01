@@ -113,6 +113,7 @@ try {
   check('Site hover rules moved under (hover: hover)', await page.evaluate(() => { let bare = 0; const walk = (rules, inHover) => { for (const r of rules) { if (r.type === 1 && r.selectorText && r.selectorText.includes(':hover') && !inHover) bare++; else if (r.cssRules) walk(r.cssRules, inHover || /hover/.test(r.conditionText || '')); } }; for (const s of document.styleSheets) { try { walk(s.cssRules, false); } catch (e) {} } return bare === 0; }), '', 'no sticky hover after taps');
   check('Footer `footer.footer` hidden', await page.evaluate(() => { const f = document.querySelector('footer.footer'); return !!f && f.offsetParent === null; }), '', 'footer hidden in the app');
   check('Announcements `aside.announce` get a close button', await page.$('aside.announce .cx-close'), '', 'dismissible announcements');
+  check('Announcements are shown once checked (hidden until then, so dismissed ones never flash)', await page.evaluate(() => [...document.querySelectorAll('aside.announce')].every(a => a.classList.contains('cx-checked') && getComputedStyle(a).display !== 'none')), '', 'dismissible announcements');
   check('Share bar `.share-block` gets a close button', await page.$('.share-block .cx-close'), '', 'dismissible share bar');
   check('Carousel arrows `.section__controls .nav-btn` hidden', await page.evaluate(() => { const b = document.querySelector('.section__controls .nav-btn:not(.nav-btn--kebab)'); return !!b && b.offsetParent === null; }), '', 'cleaner home carousels');
 
@@ -235,6 +236,12 @@ try {
       check('Prefer scanlator: the chapter end says where Next goes', await page.evaluate(() => /Next: Ch\. 9999 · Some Group/.test((document.querySelector('.cx-pick-note') || {}).textContent || '')), '', 'Prefer scanlator');
       await page.evaluate(() => document.querySelector('.rpage-floatctl button[aria-label="Settings"]')?.click()); await wait(700);
       check('Prefer scanlator: groups to pick in the reader settings', await page.evaluate(() => [...document.querySelectorAll('[data-prefer] .cx-chip')].map(c => c.textContent + (c.classList.contains('is-on') ? '*' : '')).join(',') === 'Off,Other Group,Some Group*'), '', 'Prefer scanlator');
+      await page.evaluate(() => window.__comixium.closeDialog()); await wait(500);
+      await page.evaluate(() => document.querySelector('.rpage-floatctl__chap')?.click()); await wait(900);
+      check('Prefer scanlator: in the chapter list, under "Lock to this group" (`.rpage-chaplist__lock`)', await page.evaluate(() => {
+        const l = document.querySelector('.rpage-modal--chaplist .rpage-chaplist__lock');
+        return !!(l && l.nextElementSibling && l.nextElementSibling.classList.contains('cx-chaplist-prefer') && l.nextElementSibling.querySelectorAll('.cx-chip').length === 3);
+      }), '', 'Prefer scanlator');
       await page.evaluate(() => window.__comixium.closeDialog()); await wait(500);
       await page.evaluate(() => document.querySelector('.rpage-floatctl button[aria-label="Next chapter"]')?.click());
       const went = await until(() => page.evaluate(to => location.pathname === to || null, other), 10000);

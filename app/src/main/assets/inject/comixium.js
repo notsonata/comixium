@@ -154,6 +154,8 @@
     if (!root) return;
     setAttr(root, 'data-cx-mobile', prefs.mobile ? '' : null);
     setAttr(root, 'data-cx-hide', prefs.controlsHide ? prefs.controlsHide.split(',').join(' ') : null);
+    setAttr(root, 'data-cx-no-announce', prefs.announce ? null : '');
+    setAttr(root, 'data-cx-no-share', prefs.share ? null : '');
     setAttr(root, 'data-cx-page', pageKey());
     [['layout', 'data-cx-layout'], ['x', 'data-cx-x'], ['y', 'data-cx-y'], ['size', 'data-cx-size']].forEach(function (a) {
       var v = prefs[a[0]];
@@ -414,6 +416,23 @@
     }
   }
 
+  // --- Account menu: Followed Titles and Read History are app tabs --------------------------
+  // In the account pages (More → Account settings...), those two menu items switch to the app's
+  // Library and History tabs; Back there returns to the account page.
+  var APP_TABS = { 'followed titles': 'library', 'read history': 'history' };
+  window.addEventListener('click', function (e) {
+    var item = e.target && e.target.closest ? e.target.closest('.umenu__item') : null;
+    if (!item) return;
+    var label = ((item.querySelector('.umenu__text') || item).textContent || '').replace(/\s+/g, ' ').trim().toLowerCase();
+    var tab = APP_TABS[label];
+    if (!tab) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    var open = document.querySelector('.umenu.is-open .umenu__trigger');
+    if (open) open.click();
+    post({ t: 'appTab', tab: tab });
+  }, true);
+
   // --- Prefer scanlator -------------------------------------------------------------------
   // Per series, a preferred group: Prev and Next open its version of the chapter, or the most liked
   // version when it has none. The app looks the versions up (the series page's chapter search, in a
@@ -476,6 +495,29 @@
     if (c && c.groups) c.groups.forEach(add);
     add(preferredGroup());
     return list;
+  }
+  // The same choice in the reader's chapter list, under the site's "Lock to this group".
+  function chapterListPrefer() {
+    var lock = document.querySelector('.rpage-modal--chaplist .rpage-chaplist__lock');
+    if (!lock || !readerPath()) return;
+    var box = lock.nextElementSibling;
+    if (!box || !box.classList.contains('cx-chaplist-prefer')) {
+      box = document.createElement('div');
+      box.className = 'cx-chaplist-prefer';
+      box.innerHTML = '<span class="cx-chaplist-prefer__label">Prefer scanlator</span>' +
+        '<span class="cx-chaplist-prefer__hint">This series: Prev and Next open this group\'s version, or the most liked one when it has none</span>' +
+        '<span class="cx-chaplist-prefer__hint cx-prefer-status"></span><div class="cx-chips" data-prefer role="radiogroup"></div>';
+      box.addEventListener('click', function (e) {
+        var chip = e.target && e.target.closest ? e.target.closest('.cx-chip[data-group]') : null;
+        if (!chip) return;
+        e.preventDefault();
+        e.stopPropagation();
+        setPreferred(chip.getAttribute('data-group'));
+      });
+      lock.insertAdjacentElement('afterend', box);
+    }
+    askChoice(true);
+    syncPreferChips(box);
   }
   function syncPreferChips(box) {
     var holder = box.querySelector('[data-prefer]');
@@ -560,6 +602,7 @@
   function preferScanlator() {
     if (!isReader()) return;
     askChoice(false);
+    chapterListPrefer();
     // The site disables Prev or Next when the locked group has no chapter there; another group may.
     var btns = document.querySelectorAll('.rpage-floatctl__btn, .rpage-chap-ending__nav-btn');
     for (var i = 0; i < btns.length; i++) {
@@ -798,33 +841,40 @@
     b.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); onClose(); });
     el.appendChild(b);
   }
-  function homeBlocks() {
-    if (pageKey() !== 'home') return;
-    var dismissed = loadDismissed();
-    var notes = document.querySelectorAll('aside.announce');
-    for (var i = 0; i < notes.length; i++) {
-      (function (a) {
-        // textContent, not innerText: innerText changes once the element is hidden.
-        var key = textKey((a.textContent || '').replace(/\u00d7/g, '').replace(/\s+/g, ' ').trim());
-        a.classList.toggle('cx-hidden', !prefs.announce || dismissed.indexOf(key) >= 0);
-        addClose(a, 'Dismiss announcement', function () {
-          var list = loadDismissed();
-          list.push(key);
-          saveDismissed(list);
-          a.classList.add('cx-hidden');
-        });
-      })(notes[i]);
-    }
-    var shares = document.querySelectorAll('.share-block');
-    for (var j = 0; j < shares.length; j++) {
-      shares[j].classList.toggle('cx-hidden', !prefs.share);
-      addClose(shares[j], 'Hide share bar', function () {
-        prefs.share = false;
-        try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch (e) { /* private mode */ }
-        homeBlocks();
-        post({ t: 'pref', key: 'share', value: false });
-      });
-    }
+  // Announcements stay hidden (stylesheet) until checked here, and are checked as soon as they're
+  // added (see the observer below), so a dismissed one never shows, not even for a moment when the
+  // site redraws the page on Back. The share bar is hidden from the first frame when turned off.
+  function checkAnnouncement(a, dismissed) {
+    // textContent, not innerText: innerText changes once the element is hidden.
+    var key = textKey((a.textContent || '').replace(/\u00d7/g, '').replace(/\s+/g, ' ').trim());
+    a.classList.toggle('cx-hidden', !prefs.announce || dismissed.indexOf(key) >= 0);
+    a.classList.add('cx-checked');
+    addClose(a, 'Dismiss announcement', function () {
+      var list = loadDismissed();
+      list.push(key);
+      saveDismissed(list);
+      a.classList.add('cx-hidden');
+    });
+  }
+  function checkShareBar(s) {
+    s.classList.toggle('cx-hidden', !prefs.share);
+    addClose(s, 'Hide share bar', function () {
+      prefs.share = false;
+      try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch (e) { /* private mode */ }
+      applyControls();
+      homeBlocks();
+      post({ t: 'pref', key: 'share', value: false });
+    });
+  }
+  function homeBlocks(root) {
+    var scope = root || document;
+    var dismissed = null;
+    var notes = scope.querySelectorAll ? [].slice.call(scope.querySelectorAll('aside.announce')) : [];
+    if (scope.matches && scope.matches('aside.announce')) notes.push(scope);
+    for (var i = 0; i < notes.length; i++) checkAnnouncement(notes[i], dismissed || (dismissed = loadDismissed()));
+    var shares = scope.querySelectorAll ? [].slice.call(scope.querySelectorAll('.share-block.social-share')) : [];
+    if (scope.matches && scope.matches('.share-block.social-share')) shares.push(scope);
+    for (var j = 0; j < shares.length; j++) checkShareBar(shares[j]);
   }
 
   // --- Downloads: a button on each chapter row of a series page, and one in the reader ----------
@@ -1139,6 +1189,7 @@
         else if (n.tagName === 'HTML' || n.tagName === 'HEAD' || n.tagName === 'BODY') watchRoots();
         else if (n.matches(OVERLAYS) || n.querySelector(OVERLAYS)) urgent = true;
         else markToasts(n);
+        if (n.matches('aside.announce, .share-block.social-share') || n.querySelector('aside.announce, .share-block.social-share')) homeBlocks(n);
       }
       var removed = records[i].removedNodes;
       for (var k = 0; k < removed.length && !urgent; k++) {
@@ -1147,7 +1198,7 @@
       }
     }
     // Popups opening or closing are reported right away, so Back knows about them immediately.
-    if (urgent) { readerSettingsSections(); setTimeout(report, 0); }
+    if (urgent) { readerSettingsSections(); chapterListPrefer(); setTimeout(report, 0); }
     schedule();
   }).observe(document, { childList: true, subtree: true });
   watchRoots();

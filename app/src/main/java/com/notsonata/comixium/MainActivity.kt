@@ -26,6 +26,8 @@ import com.notsonata.comixium.ui.ComixiumApp
 import com.notsonata.comixium.ui.CrashReportDialog
 import com.notsonata.comixium.ui.theme.ComixiumTheme
 import com.notsonata.comixium.ui.UpdateDialog
+import com.notsonata.comixium.ui.NotificationExplainer
+import androidx.compose.runtime.remember
 import com.notsonata.comixium.alerts.Notify
 import com.notsonata.comixium.web.AuthState
 import android.Manifest
@@ -98,20 +100,35 @@ class MainActivity : ComponentActivity(), ActivityServices {
             LaunchedEffect(Unit) {
                 updater.check()?.let { if (!updater.isDismissed(it)) updater.prompt = true }
             }
-            // New-chapter notifications need Android's permission (13 and later): asked once, when signed in.
+            // New-chapter notifications need Android's permission (13 and later). Once signed in, the
+            // app explains what they're for; Android's prompt only follows if the user agrees.
             val auth = engine.auth
+            var explainNotifications by remember { mutableStateOf(false) }
+            val prefs = remember { getSharedPreferences("comixium", MODE_PRIVATE) }
             LaunchedEffect(auth) {
-                val prefs = getSharedPreferences("comixium", MODE_PRIVATE)
                 if (auth == AuthState.LOGGED_IN && alerts.enabled && Build.VERSION.SDK_INT >= 33 && !Notify.allowed(this@MainActivity) &&
                     !prefs.getBoolean(KEY_NOTIFY_ASKED, false)
                 ) {
-                    prefs.edit { putBoolean(KEY_NOTIFY_ASKED, true) }
-                    notifyPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    explainNotifications = true
                 }
             }
             ComixiumTheme(colors) {
                 ComixiumApp(engine)
                 if (updater.prompt) UpdateDialog(updater) { updater.prompt = false }
+                if (explainNotifications) {
+                    NotificationExplainer(
+                        alerts.intervalHours,
+                        onAllow = {
+                            explainNotifications = false
+                            prefs.edit { putBoolean(KEY_NOTIFY_ASKED, true) }
+                            notifyPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        },
+                        onNotNow = {
+                            explainNotifications = false
+                            prefs.edit { putBoolean(KEY_NOTIFY_ASKED, true) }
+                        },
+                    )
+                }
                 imageMenu?.let { (url, title) ->
                     ImageSheet(url, title, userAgent = engine.activeTab?.webView?.settings?.userAgentString) { imageMenu = null }
                 }

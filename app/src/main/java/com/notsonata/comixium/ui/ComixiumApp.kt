@@ -108,6 +108,9 @@ private fun AppContent(engine: WebEngine) {
     /** A page (usually a downloaded chapter) open from Library → Downloaded, on its own tab. */
     var downloadedPageOpen by rememberSaveable { mutableStateOf(false) }
     val moreScroll = rememberScrollState()
+    /** Back from this tab's top level returns here (Library / History opened from the account menu). */
+    var returnTo by rememberSaveable { mutableStateOf<AppTab?>(null) }
+    var returnFrom by rememberSaveable { mutableStateOf<AppTab?>(null) }
     /** Tab to go back to once a login started from its "log in" prompt succeeds. */
     var returnAfterLogin by rememberSaveable { mutableStateOf<AppTab?>(null) }
     val visited = rememberSaveable(saver = listSaver(), init = { mutableStateListOf(AppTab.HOME) })
@@ -149,6 +152,28 @@ private fun AppContent(engine: WebEngine) {
         }
     }
 
+    // The account pages' Followed Titles and Read History open the Library and History tabs.
+    LaunchedEffect(engine.tabRequest) {
+        val t = when (engine.tabRequest) {
+            "library" -> AppTab.LIBRARY
+            "history" -> AppTab.HISTORY
+            else -> return@LaunchedEffect
+        }
+        engine.tabRequest = null
+        searchOpen = false
+        if (t == AppTab.LIBRARY) libraryDownloaded = false
+        returnTo = selected.takeIf { it != t }
+        returnFrom = t
+        selected = t
+        if (t !in visited) visited += t
+        webTab(t).let { if (it.isCreated && !it.isAtRoot) it.goRoot() }
+    }
+
+    // Leaving that tab any other way forgets where Back would have returned.
+    LaunchedEffect(selected) {
+        if (returnTo != null && selected != returnFrom) returnTo = null
+    }
+
     // Links opened from other apps land on top of the Home tab's history.
     LaunchedEffect(engine.deepLinkPath) {
         val path = engine.deepLinkPath ?: return@LaunchedEffect
@@ -159,6 +184,7 @@ private fun AppContent(engine: WebEngine) {
     }
 
     fun select(t: AppTab) {
+        returnTo = null
         if (t == selected) {
             when {
                 t == AppTab.MORE -> {
@@ -257,13 +283,14 @@ private fun AppContent(engine: WebEngine) {
         if (selected == AppTab.MORE && downloadsOpen) { downloadsOpen = false; return true }
         if (inDownloaded && downloadedPageOpen) { downloadedPageOpen = false; return true }
         if (inDownloaded && downloadedSeries != null) { downloadedSeries = null; return true }
+        returnTo?.let { selected = it; returnTo = null; return true }
         if (selected != AppTab.HOME) { selected = AppTab.HOME; return true }
         return false
     }
 
     val canHandleBack = searchOpen || current?.canGoBack == true || current?.dialogOpen == true ||
         (selected == AppTab.MORE && (morePageOpen || settingsOpen || downloadsOpen)) ||
-        (inDownloaded && (downloadedPageOpen || downloadedSeries != null)) || selected != AppTab.HOME
+        (inDownloaded && (downloadedPageOpen || downloadedSeries != null)) || selected != AppTab.HOME || returnTo != null
     // Predictive back (Android 14+): the page follows the finger 1:1 (shrinks a little and slides
     // toward the swipe), then settles on release (speed from settings) or springs back on cancel.
     // With the back animation off there's no preview: Back just changes the page on release.
