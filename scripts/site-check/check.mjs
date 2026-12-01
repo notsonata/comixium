@@ -382,17 +382,17 @@ try {
   check('Logged out `/user` redirects home', /\/home\/?$|\/$/.test(new URL(page.url()).pathname), page.url(), 'Library/History log-in prompt');
 
   // --- New-chapter notifications ----------------------------------------------------------------
-  // The background check loads /terms with alerts.js and reads the header bell (signed in only).
+  // The background check loads /privacy with alerts.js and reads the header bell (signed in only).
   // Signed out here, so this checks the page and the login detection the script starts with.
   section = 'Notifications';
   {
     const ac = await browser.newContext({ userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36', viewport: { width: 412, height: 915 } });
     await ac.addInitScript({ content: 'window.__got=null;window.ComixiumAlerts={postMessage:function(s){window.__got=JSON.parse(s);}};' + alertsScript });
     const ap = await ac.newPage();
-    await ap.goto(BASE + '/terms', { waitUntil: 'domcontentloaded', timeout: 30000 }).catch(() => {});
+    await ap.goto(BASE + '/privacy', { waitUntil: 'domcontentloaded', timeout: 30000 }).catch(() => {});
     const got = await until(() => ap.evaluate(() => window.__got), 30000);
     if (got && got.auth === 'check') blockedSection = true;
-    check('The check page (`/terms`) has the header and reads the login state', got && got.auth === 'out', got ? JSON.stringify(got) : 'no answer', 'new-chapter notifications');
+    check('The check page (`/privacy`) has the header and reads the login state', got && got.auth === 'out', got ? JSON.stringify(got) : 'no answer', 'new-chapter notifications');
     await ac.close();
   }
 } catch (e) {

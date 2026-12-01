@@ -113,7 +113,11 @@ class WebTab(
             pendingPath = path
             return
         }
+        // Already showing it (More → Account settings twice): nothing to load.
+        if (error == null && !loading && Site.samePage(url, path)) return
         clearHistoryOnLoad = true
+        // Don't show the previous page while the new one loads (it looked like a load, then a reload).
+        if (url != null) webView.alpha = 0f
         loadPath(path)
     }
 
@@ -441,7 +445,12 @@ class WebTab(
             if (injectManually && Site.isSiteUrl(url)) view.evaluateJavascript(engine.pageScript, null)
         }
 
+        override fun onPageCommitVisible(view: WebView, url: String) {
+            view.alpha = 1f
+        }
+
         override fun onPageFinished(view: WebView, url: String) {
+            view.alpha = 1f
             loading = false
             container.isRefreshing = false
             if (clearHistoryOnLoad) {
@@ -474,6 +483,7 @@ class WebTab(
                 }
             }
             if (!request.isForMainFrame) return
+            view.alpha = 1f
             if (code in UNREACHABLE && tryFallback(view, failedUrl)) return
             error = WebError(failedUrl, code, desc)
             loading = false

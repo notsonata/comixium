@@ -126,7 +126,7 @@ part; set from the reader settings' Chapters section):
 
 - **New chapters** (`ChapterAlerts`): comix lists new chapters of followed series in its header
   bell's "Comics" tab, for signed-in users. Its API needs a token from the site's scripts, so the
-  check loads `/terms` (light, but it has the header) in a WebView that isn't shown, without images,
+  check loads `/privacy` (light, but it has the header) in a WebView that isn't shown, without images,
   fonts or ads, and `assets/inject/alerts.js` reads the bell: the unread count from its label, then
   the popover's unread items (up to five). Opening the popover marks nothing read. Items not seen
   before become notifications (`Notify`), opening the chapter in the app. A signed-out answer is

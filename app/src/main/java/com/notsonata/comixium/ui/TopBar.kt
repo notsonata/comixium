@@ -133,7 +133,7 @@ fun ComixTopBar(
             when (auth) {
                 AuthState.LOGGED_IN -> {
                     BarIcon(Lucide.Bell, "Notifications", onNotifications)
-                    BarIcon(Lucide.User, "Profile", onProfile)
+                    BarIcon(Lucide.User, "Account settings", onProfile)
                 }
                 else -> {
                     Spacer(Modifier.width(4.dp))

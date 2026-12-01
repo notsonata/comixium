@@ -1,6 +1,8 @@
 package com.notsonata.comixium.ui
 
 import com.notsonata.comixium.ComixiumApplication
+import com.notsonata.comixium.update.Updater
+import android.text.format.DateUtils
 
 import android.text.format.Formatter
 import android.widget.Toast
@@ -92,6 +94,7 @@ fun ComixiumApp(engine: WebEngine) {
 private fun AppContent(engine: WebEngine) {
     val c = LocalComixColors.current
     val context = LocalContext.current
+    val updater = (context.applicationContext as? ComixiumApplication)?.updater
     var selected by rememberSaveable { mutableStateOf(AppTab.HOME) }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var morePageOpen by rememberSaveable { mutableStateOf(false) }
@@ -317,7 +320,7 @@ private fun AppContent(engine: WebEngine) {
                     onSearch = if (Site.pathOnly(current?.url).startsWith("/browse")) null else ({ searchOpen = true }),
                     onLogin = { siteAction("openLogin") },
                     onNotifications = { openInMore("/user?tab=notifs") },
-                    onProfile = { openInMore("/user") },
+                    onProfile = { openInMore("/user?tab=settings") },
                     onShare = current?.takeIf { Site.isTitleUrl(it.url) }?.let { t ->
                         { Downloads.shareText(context, t.displayTitle, listOf(t.displayTitle, t.url).filter { !it.isNullOrBlank() }.joinToString("\n")) }
                     },
@@ -422,6 +425,7 @@ private fun AppContent(engine: WebEngine) {
                         },
                     )
                 } else {
+                    val scope = rememberCoroutineScope()
                     MoreScreen(
                         auth = auth,
                         onOpen = ::openInMore,
@@ -432,8 +436,27 @@ private fun AppContent(engine: WebEngine) {
                         onSettings = { settingsOpen = true },
                         onDownloads = { openDownloads() },
                         scroll = moreScroll,
-                        update = (LocalContext.current.applicationContext as? ComixiumApplication)?.updater?.available?.version,
-                        onUpdate = { (context.applicationContext as? ComixiumApplication)?.updater?.prompt = true },
+                        update = updater?.available?.version,
+                        onUpdate = { updater?.prompt = true },
+                        updateStatus = updater?.let { u ->
+                            when (val st = u.state) {
+                                Updater.State.Checking -> "Checking…"
+                                is Updater.State.Failed -> st.why
+                                else -> u.available?.let { "${it.version} is available" }
+                                    ?: u.lastChecked.takeIf { it > 0 }?.let {
+                                        "Up to date, checked " + DateUtils.getRelativeTimeSpanString(it, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS)
+                                    }
+                            }
+                        },
+                        onCheckUpdates = updater?.takeIf { it.supported }?.let { u ->
+                            {
+                                scope.launch {
+                                    u.clearProblem()
+                                    if (u.check(force = true) != null) u.prompt = true
+                                    else if (u.state !is Updater.State.Failed) Toast.makeText(context, "Comixium ${u.installed.version} is the newest version", Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        },
                     )
                 }
             }

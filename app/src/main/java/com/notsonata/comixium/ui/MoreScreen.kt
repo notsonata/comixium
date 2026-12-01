@@ -62,6 +62,9 @@ fun MoreScreen(
     /** A newer version to offer ("1.10.1"), or null. */
     update: String? = null,
     onUpdate: () -> Unit = {},
+    /** Under the version: how the last update check went; null hides the row (debug builds). */
+    updateStatus: String? = null,
+    onCheckUpdates: (() -> Unit)? = null,
 ) {
     val c = LocalComixColors.current
     Column(
@@ -95,6 +98,9 @@ fun MoreScreen(
         }
         Section("ABOUT") {
             LinkRow(Lucide.Info, "Comixium $version", subtitle = "An app for comix.ws. Not affiliated with the site.", chevron = false) {}
+            if (onCheckUpdates != null) {
+                LinkRow(Lucide.Refresh, "Check for updates", subtitle = updateStatus, chevron = false, onClick = onCheckUpdates)
+            }
         }
         Spacer(Modifier.height(24.dp))
     }

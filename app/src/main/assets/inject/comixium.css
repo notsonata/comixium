@@ -463,6 +463,54 @@ html[data-cx-mobile][data-cx-page="user-history"] .umenu {
   display: none !important;
 }
 
+/* Account settings and the other account sections (import/export, blocked users, notifications):
+   the big profile card is for the profile itself, so it goes; the section switcher stays. */
+html[data-cx-mobile][data-cx-page="user-settings"] .uprofile,
+html[data-cx-mobile][data-cx-page="user-backup"] .uprofile,
+html[data-cx-mobile][data-cx-page="user-blocked"] .uprofile,
+html[data-cx-mobile][data-cx-page="user-notifs"] .uprofile {
+  display: none !important;
+}
+html[data-cx-mobile] .user-main {
+  padding: 12px 12px 48px !important;
+}
+html[data-cx-mobile] .user-wrap,
+html[data-cx-mobile] .user-shell {
+  gap: 12px !important;
+}
+html[data-cx-mobile] .uview__head {
+  margin-bottom: 12px !important;
+}
+/* Settings: one card per group with plain rows and dividers, instead of cards inside cards with
+   three layers of padding squeezing the text. */
+html[data-cx-mobile] .usettings__section {
+  padding: 14px 14px 4px !important;
+  margin-bottom: 12px !important;
+  border-radius: 12px !important;
+}
+html[data-cx-mobile] .usettings__row {
+  background: transparent !important;
+  border-radius: 0 !important;
+  padding: 12px 0 !important;
+  margin: 0 !important;
+  gap: 14px !important;
+  border-top: 1px solid color-mix(in srgb, var(--text) 9%, transparent);
+}
+html[data-cx-mobile] .usettings__section-sub + .usettings__row,
+html[data-cx-mobile] .usettings__section-title + .usettings__row {
+  border-top: 0;
+}
+html[data-cx-mobile] .usettings__row-body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+html[data-cx-mobile] .usettings__row .ui-switch {
+  flex: 0 0 auto;
+}
+html[data-cx-mobile] .usettings__section-sub {
+  margin-bottom: 4px !important;
+}
+
 /* Profile stats fit the width instead of cutting off ("COLLEC…"). */
 html[data-cx-mobile] .uprofile__stats {
   display: grid !important;

@@ -140,7 +140,8 @@
   // layout/position/size, the mobile optimizations switch, and which page this is.
   function pageKey() {
     var path = location.pathname.replace(/\/+$/, '') || '/';
-    if (path === '/user') return 'user-' + (new URLSearchParams(location.search).get('tab') || 'titles');
+    // The site opens /user on Edit Profile when no tab is named.
+    if (path === '/user') return 'user-' + (new URLSearchParams(location.search).get('tab') || 'edit');
     if (path === '/' || path === '/home') return 'home';
     return path.split('/')[1] || 'home';
   }
