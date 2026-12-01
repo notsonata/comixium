@@ -866,14 +866,16 @@
       post({ t: 'pref', key: 'share', value: false });
     });
   }
+  var HOME_SHARE = '.main-col > .share-block.social-share';
   function homeBlocks(root) {
     var scope = root || document;
     var dismissed = null;
     var notes = scope.querySelectorAll ? [].slice.call(scope.querySelectorAll('aside.announce')) : [];
     if (scope.matches && scope.matches('aside.announce')) notes.push(scope);
     for (var i = 0; i < notes.length; i++) checkAnnouncement(notes[i], dismissed || (dismissed = loadDismissed()));
-    var shares = scope.querySelectorAll ? [].slice.call(scope.querySelectorAll('.share-block.social-share')) : [];
-    if (scope.matches && scope.matches('.share-block.social-share')) shares.push(scope);
+    // The home page's share bar (series pages have their own, left alone).
+    var shares = scope.querySelectorAll ? [].slice.call(scope.querySelectorAll(HOME_SHARE)) : [];
+    if (scope.matches && scope.matches(HOME_SHARE)) shares.push(scope);
     for (var j = 0; j < shares.length; j++) checkShareBar(shares[j]);
   }
 
@@ -1128,15 +1130,93 @@
     }, 250);
   }
 
+  // --- Page changes: a skeleton at once instead of the old page --------------------------------
+  // The site opens a link by fetching the next page (its data included) and swapping it in, so the
+  // old page stayed on screen until then. When a page change starts (the site's progress bar, then
+  // the new address), a skeleton shaped like the next page covers the old one, and comes off as soon
+  // as the site has put the new page's data in (#initial-data changes) and drawn it. The app does
+  // the same when it opens a page itself (showSkeleton before loading). A full page load just
+  // replaces the document, skeleton and all.
+  var skel = null, skelData = null, skelPath = '', skelTimer = 0;
+  function skeletonKind(path) {
+    if (/^\/title\/[^/]+\/\d+-chapter-[^/?#]+/.test(path)) return 'chapter';
+    if (/^\/title\/[^/?#]+\/?$/.test(path)) return 'series';
+    return 'page';
+  }
+  function bars(widths, cls) {
+    var out = '';
+    for (var i = 0; i < widths.length; i++) out += '<i class="' + (cls || '') + '" style="width:' + widths[i] + '%"></i>';
+    return out;
+  }
+  function skeletonHtml(kind) {
+    var i, out = '';
+    if (kind === 'chapter') {
+      return '<div class="cx-skel__page"></div><div class="cx-skel__page"></div>';
+    }
+    if (kind === 'series') {
+      out = '<div class="cx-skel__hero"><div class="cx-skel__poster"></div><div class="cx-skel__lines">' +
+        bars([92, 70]) + bars([55, 45, 60], 'sm') + '</div></div>' +
+        '<div class="cx-skel__cta"><i></i></div><div class="cx-skel__actions"><i></i><i></i><i></i><i></i></div>' +
+        '<div class="cx-skel__para">' + bars([100, 96, 88, 60], 'sm') + '</div><div class="cx-skel__rows">';
+      for (i = 0; i < 8; i++) out += '<div class="cx-skel__row">' + bars([28]) + bars([52], 'sm') + '</div>';
+      return out + '</div>';
+    }
+    out = '<div class="cx-skel__title">' + bars([45]) + '</div><div class="cx-skel__grid">';
+    for (i = 0; i < 6; i++) out += '<div class="cx-skel__card"><div class="cx-skel__cover"></div>' + bars([90, 60], 'sm') + '</div>';
+    return out + '</div>';
+  }
+  function initialDataNode() {
+    var d = document.getElementById('initial-data');
+    return d ? d.firstChild : null;
+  }
+  function hideSkeleton() {
+    if (skelTimer) { clearTimeout(skelTimer); skelTimer = 0; }
+    if (skel && skel.parentNode) skel.parentNode.removeChild(skel);
+    skel = null;
+  }
+  /** [byApp]: the app loads [path] in full, so this document goes; nothing to watch but the clock. */
+  function showSkeleton(path, byApp) {
+    if (!document.body) return false;
+    var kind = skeletonKind(String(path || '').split(/[?#]/)[0]);
+    hideSkeleton();
+    skel = document.createElement('div');
+    skel.id = 'cx-skeleton';
+    skel.className = 'cx-skel cx-skel--' + kind;
+    skel.setAttribute('aria-hidden', 'true');
+    skel.innerHTML = skeletonHtml(kind);
+    document.body.appendChild(skel);
+    skelData = initialDataNode();
+    skelPath = String(path || '');
+    // Never stuck: the site gives up on a page after 10 s and loads it in full.
+    skelTimer = setTimeout(hideSkeleton, byApp ? 30000 : 12000);
+    if (byApp) return true;
+    (function watch() {
+      if (!skel) return;
+      // The site went back to the old address without changing pages.
+      if (location.pathname !== skelPath.split(/[?#]/)[0]) { hideSkeleton(); return; }
+      if (initialDataNode() !== skelData) {
+        // The new page's data is in: let the site draw it, then uncover it.
+        requestAnimationFrame(function () { requestAnimationFrame(hideSkeleton); });
+        return;
+      }
+      requestAnimationFrame(watch);
+    })();
+    return true;
+  }
   ['pushState', 'replaceState'].forEach(function (m) {
     var orig = history[m];
     history[m] = function () {
       var r = orig.apply(this, arguments);
+      // The site's link handling shows its progress bar, then sets the new address.
+      if (m === 'pushState' && document.getElementById('turbo-progress-bar') && arguments[2] != null) {
+        var to = new URL(String(arguments[2]), location.href);
+        if (to.origin === location.origin) showSkeleton(to.pathname + to.search);
+      }
       schedule();
       return r;
     };
   });
-  window.addEventListener('popstate', schedule);
+  window.addEventListener('popstate', function () { hideSkeleton(); schedule(); });
 
   // --- Offline: the site says "Http Error" for every request that gets no answer --------------
   // Signed in, a downloaded chapter read offline asks the account API over and over (state,
@@ -1189,7 +1269,7 @@
         else if (n.tagName === 'HTML' || n.tagName === 'HEAD' || n.tagName === 'BODY') watchRoots();
         else if (n.matches(OVERLAYS) || n.querySelector(OVERLAYS)) urgent = true;
         else markToasts(n);
-        if (n.matches('aside.announce, .share-block.social-share') || n.querySelector('aside.announce, .share-block.social-share')) homeBlocks(n);
+        if (n.matches('aside.announce, .share-block.social-share') || n.querySelector('aside.announce, .share-block.social-share')) homeBlocks(n.parentElement || n);
       }
       var removed = records[i].removedNodes;
       for (var k = 0; k < removed.length && !urgent; k++) {
@@ -1268,6 +1348,8 @@
       return true;
     },
     readerStep: readerStep,
+    /** The app is about to load [path] in this tab: cover the current page with its skeleton. */
+    showSkeleton: function (path) { return showSkeleton(path, true); },
     setPrefs: function (p) {
       setPrefsFrom(p);
       try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch (e) { /* private mode */ }

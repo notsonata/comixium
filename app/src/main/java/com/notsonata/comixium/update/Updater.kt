@@ -81,7 +81,7 @@ class Updater(private val app: Context, private val prefs: SharedPreferences) {
     init {
         // The update found before (the dialog and More can show it without waiting for the network),
         // unless it's what's running now.
-        available = Releases.decode(prefs.getString(KEY_FOUND, null))?.let { Releases.pick(listOf(it), installed, includePre = true) }
+        available = Releases.decode(prefs.getString(KEY_FOUND, null))?.let { Releases.pick(listOf(it), installed, includePre) }
     }
 
     fun updateCheckEnabled(on: Boolean) { checkEnabled = on; prefs.edit { putBoolean(KEY_ENABLED, on) } }

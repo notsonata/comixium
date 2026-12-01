@@ -53,18 +53,17 @@ object Releases {
     }.getOrDefault(emptyList())
 
     /**
-     * The update to offer, or null. Pre-releases count when [includePre] is on, or when this build is
-     * one itself (its version is a pre-release, or not released at all: a test build).
+     * The update to offer, or null. Only [includePre] (the Pre-releases setting) lets pre-releases
+     * in, and new builds of the installed version (fixes to a test version) too: with it off, only
+     * a higher, tested version is offered, whatever build is running.
      */
     fun pick(releases: List<Release>, installed: Installed, includePre: Boolean): Release? {
-        val own = releases.firstOrNull { it.version == installed.version }
-        val pre = includePre || own == null || own.prerelease
-        val best = releases.filter { pre || !it.prerelease }
+        val best = releases.filter { includePre || !it.prerelease }
             .maxWithOrNull(compareBy<Release, List<Int>>(::compareVersions) { parts(it.version)!! }.thenBy { it.builtAt }) ?: return null
         val order = compareVersions(parts(best.version)!!, parts(installed.version) ?: return null)
         return when {
             order > 0 -> best
-            order == 0 && best.commit.isNotBlank() && installed.commit.isNotBlank() &&
+            order == 0 && includePre && best.commit.isNotBlank() && installed.commit.isNotBlank() &&
                 !best.commit.startsWith(installed.commit) && best.builtAt > installed.commitTime -> best
             else -> null
         }

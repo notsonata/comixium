@@ -116,8 +116,14 @@ class WebTab(
         // Already showing it (More → Account settings twice): nothing to load.
         if (error == null && !loading && Site.samePage(url, path)) return
         clearHistoryOnLoad = true
-        // Don't show the previous page while the new one loads (it looked like a load, then a reload).
-        if (url != null) webView.alpha = 0f
+        // Don't show the previous page while the new one loads (it looked like a load, then a reload):
+        // a site page shows the next page's skeleton (comixium.js showSkeleton) until it's replaced;
+        // anything else is hidden until the new page draws.
+        if (url != null && Site.isSiteUrl(url) && error == null) {
+            js("window.__comixium && window.__comixium.showSkeleton(${org.json.JSONObject.quote(path)})")
+        } else if (url != null) {
+            webView.alpha = 0f
+        }
         loadPath(path)
     }
 

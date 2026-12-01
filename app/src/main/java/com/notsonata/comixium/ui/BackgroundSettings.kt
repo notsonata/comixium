@@ -75,7 +75,9 @@ fun UpdateSettings(updater: Updater, onChanged: () -> Unit) {
             checked = updater.checkEnabled, onChange = { updater.updateCheckEnabled(it); onChanged() },
         )
         ToggleRow(
-            Lucide.Upload, "Pre-releases", subtitle = "Also offer builds not tested on a phone yet",
+            Lucide.Upload, "Pre-releases",
+            subtitle = if (updater.includePre) "Builds not tested on a phone yet are offered too, and fixes to them"
+            else "Off: only tested versions are offered",
             checked = updater.includePre, onChange = updater::updateIncludePre,
         )
         val r = updater.available

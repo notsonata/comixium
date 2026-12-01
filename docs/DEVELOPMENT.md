@@ -138,19 +138,30 @@ part; set from the reader settings' Chapters section):
 - **Updates** (`update/`): `Releases` (pure, unit-tested) reads GitHub's releases API and picks the
   update: a higher version, or the same version built from another commit after this build's commit
   (fixes to an untested version rebuild it; `BuildConfig.COMMIT` and `COMMIT_TIME` come from git at
-  build time). Pre-releases count when asked for, or when the running build is one. `Updater` checks
+  build time). Pre-releases, and new builds of the installed version, only count with the
+  Pre-releases setting on: with it off, only a higher tested version is offered. `Updater` checks
   on launch (at most every 6 hours) and from the job, downloads the APK, checks its package name and
   signing certificate against the running app, and installs it with a `PackageInstaller` session
   (`USER_ACTION_NOT_REQUIRED` with `UPDATE_PACKAGES_WITHOUT_USER_ACTION`, so on Android 12+ a
   self-update needs no confirmation once installs from Comixium are allowed). Debug builds don't
   check.
 
+### Page changes
+
+The site opens a link by fetching the next page (with its data) and swapping it in (a Turbo-like
+router: progress bar `#turbo-progress-bar`, then `history.pushState`, then `#initial-data` and the
+body replaced). The page script covers the old page with a skeleton of the next one (series,
+chapter, or a generic grid) on that `pushState`, and removes it two frames after `#initial-data`
+changes, or when the address goes back (no swap), on Back (the site redraws cached pages at once),
+or after 12 s. When the app opens a page itself (`WebTab.open`), it calls `showSkeleton(path)` on
+the current page before loading.
+
 ### Home page blocks and account pages
 
 - Announcements (`aside.announce`) are hidden by the stylesheet until the page script has checked
   them against the dismissed list (`cx-checked`), and the check runs as soon as one is added, so a
-  dismissed one never shows when the site redraws the page on Back. With announcements or the share
-  bar (`.share-block.social-share`) turned off, `<html>` carries `data-cx-no-announce` /
+  dismissed one never shows when the site redraws the page on Back. With announcements or the home
+  page's share bar (`.main-col > .share-block.social-share`; series pages have their own) turned off, `<html>` carries `data-cx-no-announce` /
   `data-cx-no-share` from the first frame.
 - In the account pages' menu (`.umenu__item`), Followed Titles and Read History send `appTab`: the
   app opens its Library or History tab instead, and Back from its top level returns to the account
