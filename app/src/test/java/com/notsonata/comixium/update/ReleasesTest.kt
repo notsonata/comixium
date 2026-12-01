@@ -16,21 +16,27 @@ class ReleasesTest {
         assertEquals("1.9.0", Releases.pick(list, Installed("1.8.0", "x", 0), includePre = false)?.version)
     }
 
-    @Test fun preReleasesOnlyWhenAskedOrWhenRunningOne() {
+    @Test fun preReleasesOnlyWithTheSetting() {
         assertEquals("1.10.0", Releases.pick(list, Installed("1.8.0", "x", 0), includePre = true)?.version)
         assertNull(Releases.pick(list, Installed("1.9.0", "bbbb2222", 2000), includePre = false))
-        // A pre-release build is offered newer pre-releases, and a test build (not released) too.
-        assertEquals("1.10.0", Releases.pick(list + rel("1.9.1", pre = true), Installed("1.9.1", "c1.9.1", 900), includePre = false)?.version)
-        assertEquals("1.10.0", Releases.pick(list, Installed("1.9.5", "zzz", 0), includePre = false)?.version)
+        // Running a pre-release (or a test build that was never released) doesn't let them in.
+        assertNull(Releases.pick(list + rel("1.9.1", pre = true), Installed("1.9.1", "c1.9.1", 900), includePre = false))
+        assertNull(Releases.pick(list, Installed("1.9.5", "zzz", 0), includePre = false))
+        assertEquals("1.10.0", Releases.pick(list + rel("1.9.1", pre = true), Installed("1.9.1", "c1.9.1", 900), includePre = true)?.version)
+        // A newer tested version is offered with the setting off, also from a pre-release.
+        assertEquals("1.11.0", Releases.pick(list + rel("1.11.0", at = 9000), Installed("1.10.0", "aaaa1111", 4000), includePre = false)?.version)
     }
 
     @Test fun aRebuildOfTheSameVersionIsOfferedWhenItsNewer() {
-        // 1.10.0 rebuilt on a later commit (fixes go into the untested version).
-        assertEquals("1.10.0", Releases.pick(list, Installed("1.10.0", "older00", 4000), includePre = false)?.version)
+        // 1.10.0 rebuilt on a later commit (fixes go into the untested version), with Pre-releases on.
+        assertEquals("1.10.0", Releases.pick(list, Installed("1.10.0", "older00", 4000), includePre = true)?.version)
+        // Not with it off, even when the rebuild is a tested release (a promotion rebuild has the same code).
+        assertNull(Releases.pick(list, Installed("1.10.0", "older00", 4000), includePre = false))
+        assertNull(Releases.pick(listOf(rel("1.9.0", commit = "promoted", at = 5000)), Installed("1.9.0", "older00", 4000), includePre = false))
         // The same build, or a local build made after the release, isn't.
-        assertNull(Releases.pick(list, Installed("1.10.0", "aaaa1111", 4000), includePre = false))
-        assertNull(Releases.pick(list, Installed("1.10.0", "aaaa111", 4000), includePre = false))
-        assertNull(Releases.pick(list, Installed("1.10.0", "newer00", 6000), includePre = false))
+        assertNull(Releases.pick(list, Installed("1.10.0", "aaaa1111", 4000), includePre = true))
+        assertNull(Releases.pick(list, Installed("1.10.0", "aaaa111", 4000), includePre = true))
+        assertNull(Releases.pick(list, Installed("1.10.0", "newer00", 6000), includePre = true))
     }
 
     @Test fun parsesGitHubsAnswer() {
@@ -59,6 +65,8 @@ class ReleasesTest {
         val back = Releases.decode(Releases.encode(r))
         assertEquals(r, back)
         assertNull(Releases.pick(listOf(back!!), Installed("1.10.0", "aaaa1111", 4000), includePre = true))
+        // A pre-release kept from before isn't offered once Pre-releases is off.
+        assertNull(Releases.pick(listOf(back), Installed("1.9.0", "bbbb2222", 2000), includePre = false))
         assertNull(Releases.decode("{\"version\":\"1.0.0\",\"apk\":\"https://example.com/x.apk\"}"))
     }
 }

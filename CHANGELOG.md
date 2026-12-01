@@ -24,7 +24,7 @@ Updates:
 
 - Comixium checks its GitHub releases on launch (at most every few hours) and in the background, and offers a new version once, with its notes
 - Update downloads it, checks it's signed with Comixium's key and installs it; Android asks once to allow installs from Comixium, then on Android 12 and later updates install without a confirmation (Comixium closes when it's done: open it again; older Android versions confirm each install)
-- A test build that gets fixes is offered again as a new build of the same version
+- With Pre-releases on (Settings → Updates), builds not tested on a phone yet are offered too, and a test build that gets fixes is offered again as a new build of the same version; with it off, only tested versions are offered
 - Settings → Updates: turn checks off, include pre-releases, check now; More shows an available update at the top
 - More → About has Check for updates, under the version
 

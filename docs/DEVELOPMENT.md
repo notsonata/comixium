@@ -138,7 +138,8 @@ part; set from the reader settings' Chapters section):
 - **Updates** (`update/`): `Releases` (pure, unit-tested) reads GitHub's releases API and picks the
   update: a higher version, or the same version built from another commit after this build's commit
   (fixes to an untested version rebuild it; `BuildConfig.COMMIT` and `COMMIT_TIME` come from git at
-  build time). Pre-releases count when asked for, or when the running build is one. `Updater` checks
+  build time). Pre-releases, and new builds of the installed version, only count with the
+  Pre-releases setting on: with it off, only a higher tested version is offered. `Updater` checks
   on launch (at most every 6 hours) and from the job, downloads the APK, checks its package name and
   signing certificate against the running app, and installs it with a `PackageInstaller` session
   (`USER_ACTION_NOT_REQUIRED` with `UPDATE_PACKAGES_WITHOUT_USER_ACTION`, so on Android 12+ a
