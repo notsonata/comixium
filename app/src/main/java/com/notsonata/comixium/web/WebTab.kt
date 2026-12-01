@@ -194,7 +194,20 @@ class WebTab(
         val list = webView.copyBackForwardList()
         val target = backTarget(list)
         if (target >= 0) {
-            webView.goBackOrForward(target - list.currentIndex)
+            val delta = target - list.currentIndex
+            // Going back to another page loaded in full (not one the site redraws from its cache): the
+            // page shows that page's skeleton until it's there (comixium.js prepareBack). Back goes
+            // ahead once the page has answered, or after a moment if it doesn't.
+            var gone = false
+            val go = {
+                if (!gone) {
+                    gone = true
+                    webView.goBackOrForward(delta)
+                }
+            }
+            val to = list.getItemAtIndex(target)?.url.orEmpty()
+            js("window.__comixium && window.__comixium.prepareBack($delta, ${org.json.JSONObject.quote(to)})") { go() }
+            main.postDelayed({ go() }, BACK_WAIT_MS)
             return true
         }
         return false
@@ -269,6 +282,11 @@ class WebTab(
         }
         if (WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING)) {
             WebSettingsCompat.setAlgorithmicDarkeningAllowed(wv.settings, false)
+        }
+        // Back to a page loaded in full comes from memory when the WebView can keep it (pages the
+        // site marks no-store usually can't; the page cache in comixium.js covers the rest).
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.BACK_FORWARD_CACHE)) {
+            WebSettingsCompat.setBackForwardCacheEnabled(wv.settings, true)
         }
         wv.setDownloadListener { url, userAgent, contentDisposition, mimetype, _ ->
             // blob:/data: downloads are handled in the page script (they can't be fetched from here).
@@ -568,6 +586,8 @@ class WebTab(
 
     companion object {
         private const val ERROR_UNKNOWN = -1
+        /** How long Back waits for the page to get ready (prepareBack) before going anyway. */
+        private const val BACK_WAIT_MS = 250L
         /** Errors that mean no connection (no route, no DNS answer, nothing answering). */
         private val NO_CONNECTION = setOf(
             WebViewClient.ERROR_HOST_LOOKUP,

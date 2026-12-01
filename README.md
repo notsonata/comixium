@@ -95,7 +95,7 @@ Pick Mihon instead if you want one library across many sites, or a library that 
 
 **Updating:** Comixium offers new versions itself (Settings → Updates). Installing the newer APK over the old one works too. Login and settings are kept.
 
-**Pre-releases:** newer builds may appear on the [releases page](https://github.com/notsonata/comixium/releases) as pre-releases before they've been tested on a phone. The latest release is always the newest tested one.
+**Betas:** newer builds appear on the [releases page](https://github.com/notsonata/comixium/releases) as betas (`1.10.0-beta.1`, `beta.2`…) before they've been tested on a phone; the release drops the suffix. The latest release is always the newest tested one. To be offered betas in the app, turn on Settings → Updates → Pre-releases.
 
 **Coming from a version before 1.7.0:** uninstall it first. 1.7.0 is signed with a new key, so Android won't install it over older versions. You'll need to log in again.
 

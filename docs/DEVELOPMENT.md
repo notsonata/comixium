@@ -136,7 +136,7 @@ part; set from the reader settings' Chapters section):
   the notifications in its own dialog first (once, when signed in, or when New chapters is turned on);
   Android's permission prompt only follows Allow.
 - **Updates** (`update/`): `Releases` (pure, unit-tested) reads GitHub's releases API and picks the
-  update: a higher version, or the same version built from another commit after this build's commit
+  update (`1.10.0-beta.2` < `1.10.0`): a higher version, or the same version built from another commit after this build's commit
   (fixes to an untested version rebuild it; `BuildConfig.COMMIT` and `COMMIT_TIME` come from git at
   build time). Pre-releases, and new builds of the installed version, only count with the
   Pre-releases setting on: with it off, only a higher tested version is offered. `Updater` checks
@@ -155,6 +155,18 @@ chapter, or a generic grid) on that `pushState`, and removes it two frames after
 changes, or when the address goes back (no swap), on Back (the site redraws cached pages at once),
 or after 12 s. When the app opens a page itself (`WebTab.open`), it calls `showSkeleton(path)` on
 the current page before loading.
+
+**Page cache.** The router keeps the pages you've seen, but only for Back; a link to one is
+fetched again. The page script keeps each page it sees drawn (`#initial-data`, title, body class and
+the router's `history.state.id`) for 3 minutes (30 pages at most, chapters left out), and a link to
+one replays it the router's way: `pushState`, the data put back, `turbo:initial-updated`. Opening
+it from memory doesn't make it younger, so it still expires.
+
+**Back.** `WebTab.handleBack` asks the page first (`prepareBack`): when the entry it goes to belongs
+to another document (the Navigation API's `sameDocument`), a page the site will load in full, the
+current page shows its skeleton until then; within the page the router redraws from its cache
+anyway. The WebView's back-forward cache is on where supported (comix's pages are `no-store`, which
+usually keeps them out of it).
 
 ### Home page blocks and account pages
 
@@ -242,18 +254,21 @@ cd scripts/site-check && npm install && npx playwright install chromium && node 
 Every merge to `main` builds the signed APK and publishes a GitHub release named after the app
 version: tag `v1.3.0`, title "Comixium 1.3.0", asset `comixium-1.3.0.apk`.
 
-- **Version:** set `appVersion` in `app/build.gradle.kts`. `versionCode` is derived from it.
-- **Notes:** the release notes are that version's section of [`CHANGELOG.md`](../CHANGELOG.md).
-  Earlier releases are re-synced from the same file. CI fails if the current version has no
-  section.
-- **Same version:** a merge that doesn't bump the version rebuilds that version's release.
-- **Pre-releases:** a version goes out as a pre-release until it's listed in
-  [`.github/tested-versions`](../.github/tested-versions), which happens only after that build
-  has been tested on a phone. "Latest" (the README's download link) is always the newest listed
-  version. Promoting a version is a one-line change to that file; the next merge to `main`
-  updates the release.
-- **Fixes to an untested version** go into that same version: don't bump, update its changelog
-  section, and the merge rebuilds its release. Start a new version only when asked to.
+- **Version:** set `appVersion` in `app/build.gradle.kts`. `versionCode` is derived from it
+  (`1.2.3-beta.4` → 1020304, `1.2.3` → 1020399, so a release comes after its betas).
+- **Betas:** builds for testing are `x.y.z-beta.N` (tag `vx.y.z-beta.N`, always a pre-release).
+  Every merge to `main` for a version being tested bumps the beta number; fixes stay in the same
+  version (its changelog section). Publishing a beta deletes a plain `vx.y.z` pre-release from
+  before betas were numbered (it would count as newer than every beta).
+- **Notes:** the release notes are that version's section of [`CHANGELOG.md`](../CHANGELOG.md)
+  (betas use their version's section). Earlier releases are re-synced from the same file. CI fails
+  if the current version has no section.
+- **Release:** when a version has been tested on a phone, drop the beta suffix and list the version
+  in [`.github/tested-versions`](../.github/tested-versions) in the same change. "Latest" (the
+  README's download link) is always the newest listed version; a version without a suffix that isn't
+  listed still goes out as a pre-release.
+- **Same version:** a merge that doesn't change `appVersion` rebuilds that release on the new
+  commit (avoid for betas: bump the number).
 
 To start a new version, bump `appVersion` and add a `## x.y.z` section to the changelog.
 Changelog style: short headed bullet lists, no first person.

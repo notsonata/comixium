@@ -69,4 +69,27 @@ class ReleasesTest {
         assertNull(Releases.pick(listOf(back), Installed("1.9.0", "bbbb2222", 2000), includePre = false))
         assertNull(Releases.decode("{\"version\":\"1.0.0\",\"apk\":\"https://example.com/x.apk\"}"))
     }
+
+    @Test fun betasComeBeforeTheirRelease() {
+        val v = { x: String -> Releases.versionOf(x)!! }
+        assert(v("1.10.0-beta.1") < v("1.10.0-beta.2"))
+        assert(v("1.10.0-beta.2") < v("1.10.0"))
+        assert(v("1.9.0") < v("1.10.0-beta.1"))
+        assert(v("1.10.0-beta.9") < v("1.10.0-beta.10"))
+        assertEquals(v("1.10.0-beta.1"), v("1.10.0-beta.1-debug"))
+        assertNull(Releases.versionOf("1.10.0.beta.1"))
+        assertNull(Releases.versionOf("latest"))
+    }
+
+    @Test fun aNewerBetaWithPreReleasesOnAndTheReleaseEitherWay() {
+        val beta2 = rel("1.10.0-beta.2", pre = true, at = 6000)
+        val installed = Installed("1.10.0-beta.1", "b1", 5000)
+        assertEquals("1.10.0-beta.2", Releases.pick(listOf(rel("1.9.0"), beta2), installed, includePre = true)?.version)
+        assertNull(Releases.pick(listOf(rel("1.9.0"), beta2), installed, includePre = false))
+        // The release of the version being tested is offered with the setting off too.
+        assertEquals("1.10.0", Releases.pick(listOf(rel("1.10.0", at = 7000), beta2), installed, includePre = false)?.version)
+        val r = Releases.parse("""[{"tag_name":"v1.10.0-beta.3","prerelease":true,"assets":[{"name":"comixium-1.10.0-beta.3.apk",
+            "browser_download_url":"https://github.com/notsonata/comixium/releases/download/v1.10.0-beta.3/comixium-1.10.0-beta.3.apk"}]}]""")
+        assertEquals("1.10.0-beta.3", r.single().version)
+    }
 }

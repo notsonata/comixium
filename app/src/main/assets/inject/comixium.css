@@ -173,14 +173,12 @@ a[href*="utm_source=comix"] {
   color: var(--text-emphasis);
   font-weight: 600;
 }
-#cx-reader-settings .cx-chips,
-.cx-chaplist-prefer .cx-chips {
+#cx-reader-settings .cx-chips {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
-#cx-reader-settings .cx-chip,
-.cx-chaplist-prefer .cx-chip {
+#cx-reader-settings .cx-chip {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -192,53 +190,20 @@ a[href*="utm_source=comix"] {
   cursor: pointer;
   transition: background 0.15s, color 0.15s;
 }
-#cx-reader-settings .cx-chip svg,
-.cx-chaplist-prefer .cx-chip svg {
+#cx-reader-settings .cx-chip svg {
   opacity: 0;
   transition: opacity 0.15s;
 }
-#cx-reader-settings .cx-chip.is-on,
-.cx-chaplist-prefer .cx-chip.is-on {
+#cx-reader-settings .cx-chip.is-on {
   background: color-mix(in srgb, var(--accent) 18%, transparent);
   color: var(--accent);
 }
-#cx-reader-settings .cx-chip.is-on svg,
-.cx-chaplist-prefer .cx-chip.is-on svg {
+#cx-reader-settings .cx-chip.is-on svg {
   opacity: 1;
 }
-/* Prefer scanlator: group names can be long. */
-#cx-reader-settings [data-prefer] .cx-chip,
-.cx-chaplist-prefer .cx-chip {
-  max-width: 100%;
-  overflow-wrap: anywhere;
-}
-#cx-reader-settings .cx-prefer-status:empty,
-.cx-chaplist-prefer .cx-prefer-status:empty {
-  display: none;
-}
-/* Prefer scanlator in the reader's chapter list, under "Lock to this group". */
-.cx-chaplist-prefer {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 10px 12px 12px;
-  border-bottom: 1px solid color-mix(in srgb, var(--text) 9%, transparent);
-}
-.cx-chaplist-prefer__label {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-emphasis, var(--text));
-}
-.cx-chaplist-prefer__hint {
-  font-size: 12px;
-  color: var(--text-3);
-}
-.cx-chaplist-prefer .cx-chips {
-  margin-top: 6px;
-}
-.cx-chaplist-prefer .cx-chip {
-  padding: 6px 11px 6px 9px;
-  font-size: 13px;
+/* Prefer scanlator in the reader's chapter list: a second checkbox like "Lock to this group". */
+.cx-chaplist-prefer.is-disabled {
+  opacity: 0.45;
 }
 
 /* Under the chapter's end buttons: where Next goes with a preferred scanlator. */

@@ -149,6 +149,16 @@ try {
     const shown = await page.evaluate(href => { document.querySelector(`a[href="${href}"]`)?.click(); return !!document.getElementById('cx-skeleton'); }, titleHref).catch(() => false);
     const swapped = await until(() => page.evaluate(() => !!document.querySelector('.mpage__hero-inner') && !document.getElementById('cx-skeleton')), 15000);
     checkData('Opening a series shows its skeleton at once, until the site draws it (`#turbo-progress-bar`, `#initial-data`)', shown && swapped, JSON.stringify({ shown, swapped: !!swapped }), 'page changes without waiting on the old page');
+    // Back, then the same series again: from the page script's cache, without fetching it.
+    const fetched = () => page.evaluate(href => performance.getEntriesByType('resource').filter(e => new URL(e.name).pathname === href).length, titleHref);
+    await page.evaluate(() => history.back());
+    const home = await until(() => page.evaluate(() => location.pathname === '/home' || location.pathname === '/'), 8000);
+    const before = await fetched();
+    await page.evaluate(href => document.querySelector(`a[href="${href}"]`)?.click(), titleHref);
+    const again = await until(() => page.evaluate(href => location.pathname === href && !!document.querySelector('.mpage__hero-inner'), titleHref), 8000);
+    const after = await fetched();
+    checkData('A series seen moments ago opens from memory (`turbo:initial-updated`), without fetching it again', home && again && after === before,
+      JSON.stringify({ home: !!home, again: !!again, fetches: [before, after] }), 'instant revisits');
     await open(titleHref);
     check('Series header parts (`.mpage__hero-inner`, `.mpage__poster`, `.mpage__title-row`)', await page.$('.mpage__hero-inner .mpage__poster') && await page.$('.mpage__hero-inner .mpage__title-row'), '', 'title beside the cover');
     check('Title sits beside the cover', await page.evaluate(() => { const p = document.querySelector('.mpage__poster'), t = document.querySelector('.mpage__title-row'); if (!p || !t) return false; const a = p.getBoundingClientRect(), b = t.getBoundingClientRect(); return b.left >= a.right - 1 && b.top < a.bottom; }), '', 'title beside the cover');
@@ -240,13 +250,17 @@ try {
       await wait(400);
       check('Prefer scanlator: the chapter end says where Next goes', await page.evaluate(() => /Next: Ch\. 9999 · Some Group/.test((document.querySelector('.cx-pick-note') || {}).textContent || '')), '', 'Prefer scanlator');
       await page.evaluate(() => document.querySelector('.rpage-floatctl button[aria-label="Settings"]')?.click()); await wait(700);
-      check('Prefer scanlator: groups to pick in the reader settings', await page.evaluate(() => [...document.querySelectorAll('[data-prefer] .cx-chip')].map(c => c.textContent + (c.classList.contains('is-on') ? '*' : '')).join(',') === 'Off,Other Group,Some Group*'), '', 'Prefer scanlator');
+      check('Prefer scanlator: a switch in the reader settings, naming the group preferred', await page.evaluate(() => { const r = document.querySelector('[data-prefer-toggle]'); return !!r && r.getAttribute('aria-checked') === 'true' && /^Some Group:/.test(r.querySelector('.cx-prefer-hint').textContent); }), '', 'Prefer scanlator');
       await page.evaluate(() => window.__comixium.closeDialog()); await wait(500);
       await page.evaluate(() => document.querySelector('.rpage-floatctl__chap')?.click()); await wait(900);
-      check('Prefer scanlator: in the chapter list, under "Lock to this group" (`.rpage-chaplist__lock`)', await page.evaluate(() => {
+      const lockRow = await page.evaluate(() => {
         const l = document.querySelector('.rpage-modal--chaplist .rpage-chaplist__lock');
-        return !!(l && l.nextElementSibling && l.nextElementSibling.classList.contains('cx-chaplist-prefer') && l.nextElementSibling.querySelectorAll('.cx-chip').length === 3);
-      }), '', 'Prefer scanlator');
+        const p = l && l.nextElementSibling;
+        return { lock: !!(l && l.querySelector('input')), prefer: !!(p && p.classList.contains('cx-chaplist-prefer') && p.getAttribute('aria-checked') === 'true'),
+          text: p ? p.textContent : '', lockOn: !!(l && l.querySelector('input') && l.querySelector('input').checked) };
+      });
+      check('Prefer scanlator: "Prefer … when prev, next chap" under "Lock to this group" (`.rpage-chaplist__lock input`), the lock turned off',
+        lockRow.lock && lockRow.prefer && lockRow.text === 'Prefer Some Group when prev, next chap' && !lockRow.lockOn, JSON.stringify(lockRow), 'Prefer scanlator');
       await page.evaluate(() => window.__comixium.closeDialog()); await wait(500);
       await page.evaluate(() => document.querySelector('.rpage-floatctl button[aria-label="Next chapter"]')?.click());
       const went = await until(() => page.evaluate(to => location.pathname === to || null, other), 10000);

@@ -4,9 +4,11 @@
 set -euo pipefail
 version="$1"
 sha="${2:-}"
-notes="$(awk -v v="$version" '/^## /{p = ($2 == v); next} p' "$(dirname "$0")/../CHANGELOG.md" | sed '/./,$!d')"
+# Betas (1.10.0-beta.2) use their version's section (## 1.10.0).
+section="${version%%-beta.*}"
+notes="$(awk -v v="$section" '/^## /{p = ($2 == v); next} p' "$(dirname "$0")/../CHANGELOG.md" | sed '/./,$!d')"
 if [ -z "${notes//[[:space:]]/}" ]; then
-  echo "CHANGELOG.md has no section for $version" >&2
+  echo "CHANGELOG.md has no section for $section" >&2
   exit 1
 fi
 printf '%s\n\n---\n' "$notes"
@@ -23,7 +25,9 @@ else
   fi
   printf -- '- Signing certificate SHA-256: `%s`\n' "$cert"
 fi
-if ! grep -qxF "$version" "$(dirname "$0")/../.github/tested-versions"; then
+if [ "$section" != "$version" ]; then
+  printf -- '- Beta: not tested on a phone yet. The latest release is the newest tested build\n'
+elif ! grep -qxF "$version" "$(dirname "$0")/../.github/tested-versions"; then
   printf -- '- Pre-release: not tested on a phone yet. The latest release is the newest tested build\n'
 fi
 if [ -n "$sha" ]; then printf -- '- Built from %s\n' "${sha:0:7}"; fi

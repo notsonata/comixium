@@ -6,12 +6,17 @@ plugins {
     alias(libs.plugins.roborazzi)
 }
 
-// Bump this (and only this) to release a new version. CI tags the release v<appVersion>,
-// and versionCode follows automatically (1.2.3 -> 10203) so every bump installs as an update.
-val appVersion = "1.10.0"
-val appVersionCode = appVersion.split(".").map(String::toInt).let { (major, minor, patch) ->
-    major * 10_000 + minor * 100 + patch
-}
+// Bump this (and only this) to release a new version. Builds for testing are betas: "1.10.0-beta.1",
+// and every new build of it bumps the beta number; the full release drops the suffix ("1.10.0").
+// CI tags the release v<appVersion>, and versionCode follows automatically so every build installs
+// as an update: 1.2.3-beta.4 -> 1020304, 1.2.3 -> 1020399 (a release comes after its betas).
+val appVersion = "1.10.0-beta.1"
+val appVersionCode = Regex("""^(\d+)\.(\d+)\.(\d+)(?:-beta\.(\d+))?$""").matchEntire(appVersion)
+    ?.destructured?.let { (major, minor, patch, beta) ->
+        val b = beta.toIntOrNull()
+        require(b == null || b in 1..98) { "Beta numbers go from 1 to 98" }
+        (major.toInt() * 10_000 + minor.toInt() * 100 + patch.toInt()) * 100 + (b ?: 99)
+    } ?: error("appVersion must look like 1.2.3 or 1.2.3-beta.4")
 
 // The release key is never committed. Locally it sits in app/signing/ (gitignored); CI unpacks the
 // SIGNING_BUNDLE secret there before building. Without it the release APK comes out unsigned

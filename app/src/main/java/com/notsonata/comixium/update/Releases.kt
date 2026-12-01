@@ -5,6 +5,7 @@ import java.time.Instant
 
 /**
  * Comixium's GitHub releases, and which one (if any) to offer as an update. Pure Kotlin, unit-tested.
+ * Versions are "1.10.0", or "1.10.0-beta.2" for builds being tested (pre-releases).
  *
  * A version that hasn't been tested on a phone goes out as a pre-release, and fixes to it rebuild
  * the same version on a newer commit. So a build is newer if its version is higher, or if it's the
@@ -33,7 +34,7 @@ object Releases {
             val o = arr.optJSONObject(i) ?: return@mapNotNull null
             if (o.optBoolean("draft")) return@mapNotNull null
             val version = o.optString("tag_name").removePrefix("v")
-            if (parts(version) == null) return@mapNotNull null
+            if (versionOf(version) == null) return@mapNotNull null
             val assets = o.optJSONArray("assets")
             val apk = (0 until (assets?.length() ?: 0)).mapNotNull { assets?.optJSONObject(it) }
                 .firstOrNull { it.optString("name").endsWith(".apk") } ?: return@mapNotNull null
@@ -59,8 +60,8 @@ object Releases {
      */
     fun pick(releases: List<Release>, installed: Installed, includePre: Boolean): Release? {
         val best = releases.filter { includePre || !it.prerelease }
-            .maxWithOrNull(compareBy<Release, List<Int>>(::compareVersions) { parts(it.version)!! }.thenBy { it.builtAt }) ?: return null
-        val order = compareVersions(parts(best.version)!!, parts(installed.version) ?: return null)
+            .maxWithOrNull(compareBy<Release> { versionOf(it.version)!! }.thenBy { it.builtAt }) ?: return null
+        val order = versionOf(best.version)!!.compareTo(versionOf(installed.version) ?: return null)
         return when {
             order > 0 -> best
             order == 0 && includePre && best.commit.isNotBlank() && installed.commit.isNotBlank() &&
@@ -79,17 +80,26 @@ object Releases {
         Release(
             o.getString("version"), o.optBoolean("prerelease"), o.getString("apk"), o.optLong("bytes"),
             o.optString("notes"), o.optString("commit"), o.optLong("builtAt"), o.optString("page"),
-        ).takeIf { parts(it.version) != null && it.apkUrl.startsWith("https://github.com/") }
+        ).takeIf { versionOf(it.version) != null && it.apkUrl.startsWith("https://github.com/") }
     }.getOrNull()
 
-    fun parts(v: String): List<Int>? = v.split('.').map { it.toIntOrNull() ?: return null }.takeIf { it.size in 2..4 }
-
-    private fun compareVersions(a: List<Int>, b: List<Int>): Int {
-        for (i in 0 until maxOf(a.size, b.size)) {
-            val d = (a.getOrNull(i) ?: 0) - (b.getOrNull(i) ?: 0)
-            if (d != 0) return d
+    /** "1.10.0-beta.2": numbers, then the beta number (null for a release, which comes after its betas). */
+    data class Version(val parts: List<Int>, val beta: Int?) : Comparable<Version> {
+        override fun compareTo(other: Version): Int {
+            for (i in 0 until maxOf(parts.size, other.parts.size)) {
+                val d = (parts.getOrNull(i) ?: 0) - (other.parts.getOrNull(i) ?: 0)
+                if (d != 0) return d
+            }
+            return (beta ?: Int.MAX_VALUE).compareTo(other.beta ?: Int.MAX_VALUE)
         }
-        return 0
+    }
+
+    private val VERSION = Regex("^(\\d+(?:\\.\\d+){1,3})(?:-beta\\.(\\d+))?$")
+
+    /** The version in a release tag or versionName (a debug build's "-debug" ignored), or null. */
+    fun versionOf(v: String): Version? {
+        val m = VERSION.matchEntire(v.removeSuffix("-debug")) ?: return null
+        return Version(m.groupValues[1].split('.').map { it.toInt() }, m.groupValues[2].toIntOrNull())
     }
 
     private fun epoch(iso: String): Long = runCatching { Instant.parse(iso).epochSecond }.getOrDefault(0L)
