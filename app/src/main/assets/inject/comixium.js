@@ -123,7 +123,17 @@
   // page whose settings were changed elsewhere (the storage event, fired in the other pages) stops
   // writing its outdated copy and loads again with the new one: at once while out of sight, else as
   // soon as it is.
+  //
+  // WebView also writes storage to disk with a delay (longer after a burst of writes), so closing
+  // the app soon after a change could lose it. So the app keeps a copy of every change too (the
+  // siteSettings message; SiteSettingsCopy.kt) and hands it back to each page at start
+  // (window.__cxSite); when storage turns out older than the copy, the copy goes back in before the
+  // site reads it. The copy also carries spice mode's notes of the settings it applied, so spice
+  // mode doesn't apply them again over the copy.
   var SETTINGS_KEY = 'settings_v2';
+  var SETTINGS_REV_KEY = 'comixium.settingsRev';
+  var SETTINGS_MARKS = ['comixium.spiceRatings', 'comixium.spiceTheme'];
+  var SITE = window.__cxSite || null;
   // Fields that don't change what a page shows: worked out from others, or remembered in passing.
   var SETTINGS_IGNORED = ['customThemePalette', 'legacyHomeVisibilityImported', 'commentSort'];
   var settingsSeen = null;  // the settings this page runs with (as written by it, or read at load)
@@ -146,13 +156,40 @@
   try {
     var storageSet = Storage.prototype.setItem;
     Storage.prototype.setItem = function (key, value) {
-      if (key === SETTINGS_KEY && isLocalStorage(this)) {
-        if (settingsStale) return; // an outdated copy: the page is about to load the new one
-        settingsSeen = settingsKey(String(value));
-      }
-      return storageSet.apply(this, arguments);
+      if (key !== SETTINGS_KEY || !isLocalStorage(this)) return storageSet.apply(this, arguments);
+      if (settingsStale) return; // an outdated copy: the page is about to load the new one
+      var now = settingsKey(String(value)), changed = settingsSeen !== null && now !== settingsSeen;
+      settingsSeen = now;
+      var r = storageSet.apply(this, arguments);
+      if (changed) keepSettings(String(value));
+      return r;
     };
+    settingsSeen = settingsKey(localStorage.getItem(SETTINGS_KEY));
+    restoreSettings();
   } catch (e) { /* no Storage */ }
+
+  // A change: numbered (the time) in storage, and a copy to the app.
+  function keepSettings(raw) {
+    var rev = Date.now(), marks = {};
+    try {
+      storageSet.call(localStorage, SETTINGS_REV_KEY, String(rev));
+      SETTINGS_MARKS.forEach(function (k) { marks[k] = localStorage.getItem(k); });
+    } catch (e) { /* storage off */ }
+    post({ t: 'siteSettings', value: raw, rev: rev, marks: marks });
+  }
+  // At start: the app's copy back in when storage has an older one (or none).
+  function restoreSettings() {
+    if (!SITE || typeof SITE.value !== 'string' || !(SITE.rev > 0)) return;
+    if ((+localStorage.getItem(SETTINGS_REV_KEY) || 0) >= SITE.rev) return;
+    storageSet.call(localStorage, SETTINGS_KEY, SITE.value);
+    storageSet.call(localStorage, SETTINGS_REV_KEY, String(SITE.rev));
+    var marks = SITE.marks || {};
+    SETTINGS_MARKS.forEach(function (k) {
+      if (typeof marks[k] === 'string') storageSet.call(localStorage, k, marks[k]);
+      else localStorage.removeItem(k);
+    });
+    settingsSeen = settingsKey(SITE.value);
+  }
   function reloadForSettings() {
     if (!settingsStale || !document.hidden) return;
     settingsStale = false; // the reload reads them fresh

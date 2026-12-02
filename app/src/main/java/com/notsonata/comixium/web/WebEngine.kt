@@ -305,9 +305,16 @@ class WebEngine(private val app: Application) {
         tabs.values.filter { it.isCreated && it.spice }.forEach { it.pushSpice() }
     }
 
-    /** The page script for a tab: spice pages start with their settings (see SpiceMode.startConfig). */
+    /** The app's copy of the site's settings, per mode (see SiteSettingsCopy). */
+    val siteSettings = SiteSettingsCopy(prefs)
+
+    /**
+     * The page script for a tab: every page starts with the app's copy of the site's settings, and
+     * spice pages with their own (see SpiceMode.startConfig).
+     */
     fun pageScriptFor(spiceTab: Boolean): String =
-        if (spiceTab) "window.__cxSpice=${spice.startConfig()};\n$pageScript" else pageScript
+        "window.__cxSite=${siteSettings.forPage(spiceTab)};\n" +
+            (if (spiceTab) "window.__cxSpice=${spice.startConfig()};\n" else "") + pageScript
 
     val createdTabs: Collection<WebTab> get() = tabs.values
 

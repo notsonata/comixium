@@ -33,6 +33,7 @@ Title grids:
 Site settings:
 
 - The content filter, content preferences, theme and home sections stay as set: a change made in More → Theme & content filter now reaches the pages already open in other tabs (they load again with it, out of sight), and those pages can no longer put their older settings back; in spice mode as well as normal mode
+- They're also kept when the app is closed and reopened: Android's WebView saves page storage to disk late, so a change made shortly before closing the app could be lost; the app now keeps its own copy of every change and puts it back when a page starts with an older one
 
 Settings:
 
