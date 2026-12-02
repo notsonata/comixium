@@ -148,7 +148,7 @@ part; set from the reader settings' Chapters section):
 
 ### Spice mode
 
-A private session for adult titles (`spice/`). `SpiceMode` holds its settings and state; while it's
+A private reading session (`spice/`). `SpiceMode` holds its settings and state; while it's
 on, `WebEngine.tab` hands out spice mode's own tabs (keys prefixed `spice:`) in the WebView profile
 `spice` (androidx.webkit `ProfileStore`, Android System WebView 123+, `MULTI_PROFILE`): their own
 cookies, storage, cache and site settings. `WebTab` sets the profile before the WebView's first use.
@@ -178,8 +178,9 @@ with its own screens and back history. Sign-in state and site colours are kept p
   spice mode only. Changing modes signs the spice profile out (cookies and site storage cleared).
 - **Privacy.** Optional screen lock before it turns on (`BiometricPrompt` with
   `BIOMETRIC_WEAK | DEVICE_CREDENTIAL` on Android 11+, device credential on 10,
-  `KeyguardManager.createConfirmDeviceCredentialIntent` on 8 and 9); `FLAG_SECURE` while on, unless
-  turned off; off at every launch unless Remember is on. Spice downloads are their own
+  `KeyguardManager.createConfirmDeviceCredentialIntent` on 8 and 9); `FLAG_SECURE` while on unless
+  screenshots are allowed (it also blanks recent apps), and with them allowed
+  `setRecentsScreenshotEnabled(false)` on Android 13+ for "Hide from recent apps"; off at every launch unless Remember is on. Spice downloads are their own
   `ChapterDownloads` (`files/downloads-spice/`, collector pages in the spice profile). No
   notifications come from spice mode.
 
@@ -212,6 +213,12 @@ usually keeps them out of it).
   dismissed one never shows when the site redraws the page on Back. With announcements or the home
   page's share bar (`.main-col > .share-block.social-share`; series pages have their own) turned off, `<html>` carries `data-cx-no-announce` /
   `data-cx-no-share` from the first frame.
+- Titles per row (2 to 5): `html[data-cx-home-cols]`, on the home page only (`data-cx-page="home"`).
+  The carousels are Swiper rails with `slidesPerView: 'auto'`, sized by the slides' CSS width
+  (`.rail-swiper .swiper-slide`, 2 per view under 500px); the stylesheet overrides that width and
+  `.grid-updates`' columns, and the page script calls `swiper.update()` on each rail when the value
+  or the page changes, so the rails measure their slides again. The collections rail
+  (`.hcoll-swiper`) keeps its own size.
 - In the account pages' menu (`.umenu__item`), Followed Titles and Read History send `appTab`: the
   app opens its Library or History tab instead, and Back from its top level returns to the account
   page.

@@ -112,6 +112,7 @@
     pinchZoom: true, layout: 'rail', x: 'right', y: 'top', size: 'normal',
     volumeKeys: true, volumeInvert: false, immersive: true, keepOn: true, longPress: true, controlsHide: '',
     mobile: true, announce: true, share: true,
+    homeCols: '2', // titles per row on the home page (its carousels and Latest Updates)
     preferGroups: {} // "Prefer scanlator": series id -> group
   };
   // Spice mode (a page in spice mode's own WebView profile, see SpiceMode.kt): its content filter
@@ -199,6 +200,7 @@
     setAttr(root, 'data-cx-no-announce', prefs.announce ? null : '');
     setAttr(root, 'data-cx-no-share', prefs.share ? null : '');
     setAttr(root, 'data-cx-page', pageKey());
+    homeColumns(root);
     [['layout', 'data-cx-layout'], ['x', 'data-cx-x'], ['y', 'data-cx-y'], ['size', 'data-cx-size']].forEach(function (a) {
       var v = prefs[a[0]];
       if (v === DEFAULTS[a[0]]) { if (root.hasAttribute(a[1])) root.removeAttribute(a[1]); }
@@ -208,6 +210,25 @@
 
   function isReader() {
     return !!(document.body && document.body.classList.contains('rpage-body'));
+  }
+
+  // Home page: titles per row (comixium.css, html[data-cx-home-cols]). The carousels are Swiper
+  // rails sized by their slides' CSS width (slidesPerView 'auto'), so a rail drawn before the
+  // setting applied is told to measure its slides again.
+  var homeColsApplied = '';
+  function homeColumns(root) {
+    var cols = /^[3-5]$/.test(prefs.homeCols) ? prefs.homeCols : null;
+    setAttr(root, 'data-cx-home-cols', cols);
+    var key = (cols || '2') + '|' + root.getAttribute('data-cx-page');
+    if (key === homeColsApplied) return;
+    homeColsApplied = key;
+    var remeasure = function () {
+      [].forEach.call(document.querySelectorAll('.rail-swiper'), function (el) {
+        try { if (el.swiper && el.swiper.update) el.swiper.update(); } catch (e) { /* not ready */ }
+      });
+    };
+    requestAnimationFrame(remeasure);
+    setTimeout(remeasure, 400);
   }
 
   /*

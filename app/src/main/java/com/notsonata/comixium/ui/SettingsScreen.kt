@@ -107,6 +107,10 @@ fun SettingsScreen(
                 Lucide.Share, "Share bar", subtitle = "The row of share buttons on the home page",
                 checked = app.homeShareBar, onChange = { app.updateHomeShareBar(it); onPagePrefsChanged() },
             )
+            Choice(
+                "Titles per row", "The home page's carousels and Latest Updates",
+                AppPrefs.HOME_COLUMNS.map { "$it" to "$it" }, app.homeColumns.toString(),
+            ) { app.updateHomeColumns(it.toInt()); onPagePrefsChanged() }
         }
         background()
         Section("LOOK & FEEL") {

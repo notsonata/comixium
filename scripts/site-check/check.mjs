@@ -116,6 +116,23 @@ try {
   check('Announcements are shown once checked (hidden until then, so dismissed ones never flash)', await page.evaluate(() => [...document.querySelectorAll('aside.announce')].every(a => a.classList.contains('cx-checked') && getComputedStyle(a).display !== 'none')), '', 'dismissible announcements');
   check('Share bar `.share-block` gets a close button', await page.$('.share-block .cx-close'), '', 'dismissible share bar');
   check('Carousel arrows `.section__controls .nav-btn` hidden', await page.evaluate(() => { const b = document.querySelector('.section__controls .nav-btn:not(.nav-btn--kebab)'); return !!b && b.offsetParent === null; }), '', 'cleaner home carousels');
+  {
+    // Titles per row (App settings → Home page): the carousels' slides (Swiper, `slidesPerView: 'auto'`)
+    // and the Latest Updates grid follow the setting, and a swipe still lands on a slide's edge.
+    await page.evaluate(() => window.__comixium.setPrefs({ homeCols: '4' })); await wait(700);
+    const cols = await page.evaluate(() => {
+      const rail = document.querySelector('.rail-swiper:not(.hcoll-swiper)'), grid = document.querySelector('.grid-updates');
+      if (!rail || !grid || !rail.swiper) return null;
+      const w = rail.getBoundingClientRect().width, slide = rail.querySelector('.swiper-slide').getBoundingClientRect().width;
+      rail.swiper.slideNext(0);
+      const edge = Math.round(rail.swiper.slides[rail.swiper.activeIndex].getBoundingClientRect().left - rail.getBoundingClientRect().left);
+      rail.swiper.slideTo(0, 0);
+      return { perView: Math.round(w / slide * 10) / 10, gridCols: getComputedStyle(grid).gridTemplateColumns.split(' ').length, edge };
+    });
+    await page.evaluate(() => window.__comixium.setPrefs({ homeCols: '2' })); await wait(300);
+    check('Titles per row: 4 across in the carousels (`.rail-swiper .swiper-slide`) and Latest Updates (`.grid-updates`)',
+      cols && cols.perView > 4 && cols.perView < 4.6 && cols.gridCols === 4 && Math.abs(cols.edge) <= 1, JSON.stringify(cols), 'home page titles per row');
+  }
 
   section = 'Dialogs';
   await page.evaluate(() => window.__comixium.openLogin()); await wait(800);
