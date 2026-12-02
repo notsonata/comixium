@@ -213,6 +213,7 @@ class SpiceMode(private val app: Context, private val prefs: SharedPreferences) 
     /** Everything spice mode kept: reading, library, covers, and the spice profile itself. */
     fun clearAll() {
         data = SpiceData()
+        prefs.edit { remove(com.notsonata.comixium.web.SiteSettingsCopy.SPICE_KEY) }
         scope.launch(Dispatchers.IO) { store.clear() }
         signOut()
         onData?.invoke()

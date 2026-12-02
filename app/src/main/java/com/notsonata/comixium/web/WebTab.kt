@@ -343,6 +343,11 @@ class WebTab(
             onSpiceMessage(o)
             return
         }
+        if (PageState.type(json) == "siteSettings") {
+            val o = runCatching { org.json.JSONObject(json) }.getOrNull() ?: return
+            engine.siteSettings.save(spice, o.optString("value"), o.optLong("rev"), o.optJSONObject("marks"))
+            return
+        }
         if (PageState.type(json) == "image") {
             val o = runCatching { org.json.JSONObject(json) }.getOrNull() ?: return
             val src = o.optString("src").takeIf { Site.schemeOf(it) == "https" } ?: return

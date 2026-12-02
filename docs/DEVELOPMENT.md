@@ -225,6 +225,14 @@ usually keeps them out of it).
   without key order or derived fields like `customThemePalette`), it drops this page's own writes of
   its outdated copy and reloads it, at once while hidden (tabs out of sight are paused, so hidden),
   else on `visibilitychange`.
+- WebView commits localStorage to disk late (a delay that grows after bursts of writes), so a
+  change could be lost when the app is closed soon after. Every change the page script sees is
+  numbered (`comixium.settingsRev`, the time) and sent to the app (`siteSettings`), which keeps the
+  newest per mode in its preferences (`SiteSettingsCopy`). Each page starts with that copy
+  (`window.__cxSite`), and when storage's number is lower (or missing), the copy goes back into
+  `settings_v2` before the site reads it, with spice mode's notes of what it applied
+  (`comixium.spiceRatings`, `comixium.spiceTheme`) so spice mode doesn't apply its defaults over
+  it. Clear spice data drops spice mode's copy.
 - Titles per row (2 to 5): `html[data-cx-grid-cols]`, on every page. The carousels are Swiper rails
   with `slidesPerView: 'auto'`, sized by the slides' CSS width (`.rail-swiper .swiper-slide`, 2 per
   view under 500px); the stylesheet overrides that width, and the columns of the home page's

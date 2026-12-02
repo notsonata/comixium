@@ -170,6 +170,22 @@ try {
     const seen = await ratings(other).catch(() => '');
     checkData('A content filter change reaches the other open pages (`settings_v2`, storage event)', toggled && after !== before && reloaded >= 1 && seen === after,
       JSON.stringify({ before, after, otherReloaded: reloaded, other: seen }), 'content filter remembered across tabs');
+    // The app keeps a copy of each change (`siteSettings`) and puts it back at start when storage
+    // lost it (WebView writes storage to disk late): a fresh profile given the copy uses it.
+    const kept = await page.evaluate(() => window.__msgs.filter(m => m.t === 'siteSettings').pop());
+    if (kept) {
+      const fc = await browser.newContext({ userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36', viewport: { width: 412, height: 915 }, isMobile: true });
+      const site = { value: kept.value, rev: kept.rev, marks: {} };
+      await fc.addInitScript({ content: 'window.ComixiumNative={postMessage:function(){}};window.__cxSite=' + JSON.stringify(site) + ';' + pageScript });
+      const fp = await fc.newPage();
+      const asked = new Set();
+      fp.on('request', q => { const u = decodeURIComponent(q.url()); if (/content_rating/.test(u)) asked.add((u.match(/content_rating\[\]=[a-z]+/g) || []).map(x => x.split('=')[1]).sort().join(',')); });
+      await fp.goto(BASE + '/', { waitUntil: 'domcontentloaded', timeout: 30000 }).catch(() => {}); await wait(3500);
+      const restored = await ratings(fp).catch(() => '');
+      checkData("A lost change comes back from the app's copy (`window.__cxSite` into `settings_v2` before the site reads it)",
+        restored === after && asked.size > 0 && [...asked].every(r => r === after), JSON.stringify({ restored, requested: [...asked] }), 'content filter remembered after closing the app');
+      await fc.close();
+    } else checkData("A lost change comes back from the app's copy", false, 'no siteSettings message after the change', 'content filter remembered after closing the app');
     await page.evaluate(() => document.querySelector('.settings-dialog .ui-switch')?.click()); await wait(500); // back as it was
     await page.evaluate(() => window.__comixium.closeDialog()); await wait(500);
     await other.close();
