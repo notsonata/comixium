@@ -108,7 +108,7 @@ internal fun SpiceMoreSection(spice: SpiceMode, onToggle: (Boolean) -> Unit, onS
         }
         ToggleRow(
             Lucide.Flame, "Spice mode",
-            subtitle = if (spice.on) "On: a reading session of its own" else "A private reading session, kept apart",
+            subtitle = "A private session for adult titles",
             checked = spice.on, onChange = onToggle,
         )
         LinkRow(Lucide.Sliders, "Spice settings", subtitle = "Account, look, privacy, backup", onClick = onSettings)
@@ -178,11 +178,11 @@ fun SpiceSettingsScreen(spice: SpiceMode, canLock: Boolean) {
         Section("CONTENT") {
             Choice(
                 "Content filter", "What spice pages show. The site's Theme & content filter can change it too, until this changes.",
-                listOf("spicy" to "Spicy only", "all" to "All ratings"),
-                if (spice.spicyOnly) "spicy" else "all",
-            ) { spice.updateSpicyOnly(it == "spicy") }
+                listOf("adult" to "Adult only", "all" to "All ratings"),
+                if (spice.adultOnly) "adult" else "all",
+            ) { spice.updateAdultOnly(it == "adult") }
             Text(
-                if (spice.spicyOnly) "The site's erotica and pornographic ratings." else "Every rating the site has.",
+                "Adult only: erotica and pornographic. All ratings: everything the site has.",
                 style = Small, color = c.text3, modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 10.dp),
             )
         }
@@ -233,8 +233,7 @@ fun SpiceSettingsScreen(spice: SpiceMode, canLock: Boolean) {
         Section("PRIVACY") {
             ToggleRow(
                 Lucide.Lock, "Screen lock",
-                subtitle = if (canLock || spice.lock) "Ask for your fingerprint, PIN or pattern before spice mode turns on"
-                else "Set a screen lock on the phone to use this",
+                subtitle = "Ask for your fingerprint, PIN or pattern before spice mode turns on",
                 checked = spice.lock && canLock,
                 onChange = { v ->
                     if (!canLock) Toast.makeText(context, "Set a screen lock in the phone's settings first", Toast.LENGTH_SHORT).show()
@@ -243,8 +242,7 @@ fun SpiceSettingsScreen(spice: SpiceMode, canLock: Boolean) {
             )
             ToggleRow(
                 Lucide.Camera, "Allow screenshots",
-                subtitle = if (spice.allowScreenshots) "Screenshots and screen recording work in spice mode"
-                else "Off: screenshots and screen recording are blocked while spice mode is on",
+                subtitle = "In spice mode. While they're blocked, the app is also hidden in recent apps",
                 checked = spice.allowScreenshots, onChange = spice::updateAllowScreenshots,
             )
             // Blocking screenshots blanks the app in recent apps too; with them allowed, only
@@ -252,11 +250,8 @@ fun SpiceSettingsScreen(spice: SpiceMode, canLock: Boolean) {
             val recentsOwn = Build.VERSION.SDK_INT >= 33
             ToggleRow(
                 Lucide.EyeOff, "Hide from recent apps",
-                subtitle = when {
-                    !spice.allowScreenshots -> "Always, while screenshots are blocked"
-                    !recentsOwn -> "Needs Android 13 or newer once screenshots are allowed"
-                    else -> "A blank preview in recent apps while spice mode is on"
-                },
+                subtitle = if (recentsOwn) "A blank preview in recent apps while spice mode is on"
+                else "Needs Android 13 or newer when screenshots are allowed",
                 checked = !spice.allowScreenshots || (recentsOwn && spice.hideRecents),
                 enabled = spice.allowScreenshots && recentsOwn,
                 onChange = spice::updateHideRecents,

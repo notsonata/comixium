@@ -26,7 +26,6 @@ fun SettingsScreen(
     app: AppPrefs,
     domain: String,
     adBlockOn: Boolean,
-    blockedCount: Int,
     /** Current cache size, already formatted ("12 MB"), or null while it's being measured. */
     cacheSize: String?,
     clearing: Boolean,
@@ -100,28 +99,28 @@ fun SettingsScreen(
         Section("HOME PAGE") {
             ToggleRow(
                 Lucide.Bell, "Announcements",
-                subtitle = if (app.homeAnnouncements) "Tap ✕ on one to dismiss it" else "Hidden. Turning on brings back dismissed ones",
+                subtitle = "Notices on the home page; tap ✕ on one to dismiss it",
                 checked = app.homeAnnouncements, onChange = { app.updateHomeAnnouncements(it); onPagePrefsChanged() },
             )
             ToggleRow(
                 Lucide.Share, "Share bar", subtitle = "The row of share buttons on the home page",
                 checked = app.homeShareBar, onChange = { app.updateHomeShareBar(it); onPagePrefsChanged() },
             )
-            Choice(
-                "Titles per row", "The home page's carousels and Latest Updates",
-                AppPrefs.HOME_COLUMNS.map { "$it" to "$it" }, app.homeColumns.toString(),
-            ) { app.updateHomeColumns(it.toInt()); onPagePrefsChanged() }
         }
         background()
         Section("LOOK & FEEL") {
+            Choice(
+                "Titles per row", "In title grids: the home page, and grid view in Browse, your library and collections",
+                AppPrefs.GRID_COLUMNS.map { "$it" to "$it" }, app.gridColumns.toString(),
+            ) { app.updateGridColumns(it.toInt()); onPagePrefsChanged() }
             ToggleRow(
                 Lucide.Hand, "Mobile optimizations",
-                subtitle = if (app.mobileOptimizations) "Touch-friendly fixes to the site's layout" else "Off: the site's own mobile layout",
+                subtitle = "Touch-friendly fixes to the site's layout",
                 checked = app.mobileOptimizations, onChange = onMobileOptimizations,
             )
             ToggleRow(
                 Lucide.Undo, "Back animation",
-                subtitle = if (app.backAnimation) "The page shrinks and follows your back swipe" else "Off: Back changes the page at once",
+                subtitle = "The page shrinks and follows your back swipe",
                 checked = app.backAnimation, onChange = app::updateBackAnimation,
             )
             Choice(
@@ -133,7 +132,7 @@ fun SettingsScreen(
         Section("NETWORK") {
             ToggleRow(
                 Lucide.Shield, "Block ads",
-                subtitle = if (adBlockOn) "$blockedCount blocked this session" else "Off: the site's popunders and banners will show",
+                subtitle = "The site's popunders and banners, and known ad hosts",
                 checked = adBlockOn, onChange = onAdBlock,
             )
             DomainRow(domain, onDomain)

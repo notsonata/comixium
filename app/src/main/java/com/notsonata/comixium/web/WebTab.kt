@@ -498,7 +498,7 @@ class WebTab(
                 LinkAction.Internal -> false
                 is LinkAction.External -> { openExternal(action.url); true }
                 is LinkAction.System -> { openSystem(action.url); true }
-                LinkAction.Block -> { main.post { engine.noteBlocked() }; true }
+                LinkAction.Block -> true
             }
         }
 
@@ -517,7 +517,6 @@ class WebTab(
             }
             val accept = request.requestHeaders["Accept"] ?: request.requestHeaders["accept"]
             if (!engine.adBlocker.shouldBlock(target, accept, request.isForMainFrame)) return null
-            main.post { engine.noteBlocked() }
             return WebResourceResponse("text/plain", "utf-8", 204, "Blocked", emptyMap(), ByteArrayInputStream(ByteArray(0)))
         }
 

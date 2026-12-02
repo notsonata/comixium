@@ -117,9 +117,9 @@ try {
   check('Share bar `.share-block` gets a close button', await page.$('.share-block .cx-close'), '', 'dismissible share bar');
   check('Carousel arrows `.section__controls .nav-btn` hidden', await page.evaluate(() => { const b = document.querySelector('.section__controls .nav-btn:not(.nav-btn--kebab)'); return !!b && b.offsetParent === null; }), '', 'cleaner home carousels');
   {
-    // Titles per row (App settings → Home page): the carousels' slides (Swiper, `slidesPerView: 'auto'`)
+    // Titles per row (App settings → Look & feel): the carousels' slides (Swiper, `slidesPerView: 'auto'`)
     // and the Latest Updates grid follow the setting, and a swipe still lands on a slide's edge.
-    await page.evaluate(() => window.__comixium.setPrefs({ homeCols: '4' })); await wait(700);
+    await page.evaluate(() => window.__comixium.setPrefs({ gridCols: '4' })); await wait(700);
     const cols = await page.evaluate(() => {
       const rail = document.querySelector('.rail-swiper:not(.hcoll-swiper)'), grid = document.querySelector('.grid-updates');
       if (!rail || !grid || !rail.swiper) return null;
@@ -129,8 +129,8 @@ try {
       rail.swiper.slideTo(0, 0);
       return { perView: Math.round(w / slide * 10) / 10, gridCols: getComputedStyle(grid).gridTemplateColumns.split(' ').length, edge };
     });
-    await page.evaluate(() => window.__comixium.setPrefs({ homeCols: '2' })); await wait(300);
-    check('Titles per row: 4 across in the carousels (`.rail-swiper .swiper-slide`) and Latest Updates (`.grid-updates`)',
+    await page.evaluate(() => window.__comixium.setPrefs({ gridCols: '2' })); await wait(300);
+    check('Titles per row: 4 across in the home carousels (`.rail-swiper .swiper-slide`) and Latest Updates (`.grid-updates`)',
       cols && cols.perView > 4 && cols.perView < 4.6 && cols.gridCols === 4 && Math.abs(cols.edge) <= 1, JSON.stringify(cols), 'home page titles per row');
   }
 
@@ -437,6 +437,16 @@ try {
   check('Breadcrumbs `*__crumbs` hidden', await page.evaluate(() => { const c = document.querySelector('[class$="__crumbs"], [class*="__crumbs "]'); return !!c && c.offsetParent === null; }), '', 'breadcrumbs hidden in the app');
   await open('/browse?q=solo');
   check('`/browse?q=` searches', await page.evaluate(() => [...document.querySelectorAll('input')].some(i => /solo/i.test(i.value))), '', 'native search');
+  {
+    // Titles per row also applies to grid view (`.list-grid--cards`, Browse's Grid view button).
+    await page.evaluate(() => document.querySelector('.view-toggle__btn[aria-label="Grid view"]')?.click());
+    const shown = await until(() => page.$('.list-grid.list-grid--cards .card'), 6000);
+    await page.evaluate(() => window.__comixium.setPrefs({ gridCols: '5' })); await wait(400);
+    const n = await page.evaluate(() => { const g = document.querySelector('.list-grid--cards'); return g ? getComputedStyle(g).gridTemplateColumns.split(' ').length : 0; });
+    await page.evaluate(() => window.__comixium.setPrefs({ gridCols: '2' }));
+    await page.evaluate(() => document.querySelector('.view-toggle__btn[aria-label="List view"]')?.click());
+    checkData('Titles per row: 5 across in Browse grid view (`.view-toggle__btn`, `.list-grid--cards`)', shown && n === 5, `${n} columns`, 'titles per row in grid views');
+  }
   await open('/user?tab=titles');
   check('Logged out `/user` redirects home', /\/home\/?$|\/$/.test(new URL(page.url()).pathname), page.url(), 'Library/History log-in prompt');
 

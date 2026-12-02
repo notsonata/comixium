@@ -112,7 +112,7 @@
     pinchZoom: true, layout: 'rail', x: 'right', y: 'top', size: 'normal',
     volumeKeys: true, volumeInvert: false, immersive: true, keepOn: true, longPress: true, controlsHide: '',
     mobile: true, announce: true, share: true,
-    homeCols: '2', // titles per row on the home page (its carousels and Latest Updates)
+    gridCols: '2', // titles per row in the site's title grids (carousels, Latest Updates, grid view)
     preferGroups: {} // "Prefer scanlator": series id -> group
   };
   // Spice mode (a page in spice mode's own WebView profile, see SpiceMode.kt): its content filter
@@ -200,7 +200,7 @@
     setAttr(root, 'data-cx-no-announce', prefs.announce ? null : '');
     setAttr(root, 'data-cx-no-share', prefs.share ? null : '');
     setAttr(root, 'data-cx-page', pageKey());
-    homeColumns(root);
+    gridColumns(root);
     [['layout', 'data-cx-layout'], ['x', 'data-cx-x'], ['y', 'data-cx-y'], ['size', 'data-cx-size']].forEach(function (a) {
       var v = prefs[a[0]];
       if (v === DEFAULTS[a[0]]) { if (root.hasAttribute(a[1])) root.removeAttribute(a[1]); }
@@ -212,16 +212,16 @@
     return !!(document.body && document.body.classList.contains('rpage-body'));
   }
 
-  // Home page: titles per row (comixium.css, html[data-cx-home-cols]). The carousels are Swiper
-  // rails sized by their slides' CSS width (slidesPerView 'auto'), so a rail drawn before the
-  // setting applied is told to measure its slides again.
-  var homeColsApplied = '';
-  function homeColumns(root) {
-    var cols = /^[3-5]$/.test(prefs.homeCols) ? prefs.homeCols : null;
-    setAttr(root, 'data-cx-home-cols', cols);
+  // Titles per row in the site's title grids (comixium.css, html[data-cx-grid-cols]). The carousels
+  // are Swiper rails sized by their slides' CSS width (slidesPerView 'auto'), so a rail drawn before
+  // the setting applied is told to measure its slides again.
+  var gridColsApplied = '';
+  function gridColumns(root) {
+    var cols = /^[3-5]$/.test(prefs.gridCols) ? prefs.gridCols : null;
+    setAttr(root, 'data-cx-grid-cols', cols);
     var key = (cols || '2') + '|' + root.getAttribute('data-cx-page');
-    if (key === homeColsApplied) return;
-    homeColsApplied = key;
+    if (key === gridColsApplied) return;
+    gridColsApplied = key;
     var remeasure = function () {
       [].forEach.call(document.querySelectorAll('.rail-swiper'), function (el) {
         try { if (el.swiper && el.swiper.update) el.swiper.update(); } catch (e) { /* not ready */ }
@@ -1016,7 +1016,7 @@
     if (!b) {
       b = document.createElement('button');
       b.type = 'button';
-      b.className = 'btn cx-spice-save';
+      b.className = 'btn btn--soft cx-spice-save';
       b.addEventListener('click', function (e) {
         e.preventDefault();
         e.stopPropagation();

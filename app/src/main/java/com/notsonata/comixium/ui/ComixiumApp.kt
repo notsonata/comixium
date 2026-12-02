@@ -491,7 +491,6 @@ private fun AppContent(engine: WebEngine, spiceSettings: Boolean, setSpiceSettin
                         app = engine.appPrefs,
                         domain = engine.domain,
                         adBlockOn = engine.adBlockEnabled,
-                        blockedCount = engine.blockedCount,
                         cacheSize = cacheSize,
                         clearing = clearing,
                         onPagePrefsChanged = engine::pushPagePrefs,

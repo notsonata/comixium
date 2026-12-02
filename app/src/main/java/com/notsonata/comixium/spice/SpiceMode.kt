@@ -28,10 +28,10 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * Spice mode: a private reading session. It runs the site in its own WebView profile (its own
- * login, storage, cache and site settings: the normal ones are never touched), with its own content
- * filter and a rosy theme, and, while private (the default), signed out of comix: what's read and
- * saved stays in the app ([SpiceData]), only on this phone.
+ * Spice mode: a private session for adult titles. It runs the site in its own WebView profile (its
+ * own login, storage, cache and site settings: the normal ones are never touched), with the content
+ * filter set to adult titles and a rosy theme, and, while private (the default), signed out of
+ * comix: what's read and saved stays in the app ([SpiceData]), only on this phone.
  */
 class SpiceMode(private val app: Context, private val prefs: SharedPreferences) {
 
@@ -49,8 +49,8 @@ class SpiceMode(private val app: Context, private val prefs: SharedPreferences) 
 
     // --- Settings -----------------------------------------------------------------------------
     var remember by mutableStateOf(prefs.getBoolean(K_REMEMBER, false)); private set
-    /** "Spicy only": the site's erotica and pornographic ratings (true), or every rating. */
-    var spicyOnly by mutableStateOf(prefs.getString(K_RATINGS, "spicy") != "all"); private set
+    /** "Adult only": the site's erotica and pornographic ratings (true), or every rating. */
+    var adultOnly by mutableStateOf(prefs.getString(K_RATINGS, "adult") != "all"); private set
     var theme by mutableStateOf(prefs.getBoolean(K_THEME, true)); private set
     var accent by mutableStateOf(prefs.getString(K_ACCENT, null)?.takeIf { HEX.matches(it) } ?: ACCENTS[0].second); private set
     var account by mutableStateOf(Account.of(prefs.getString(K_ACCOUNT, null))); private set
@@ -118,7 +118,7 @@ class SpiceMode(private val app: Context, private val prefs: SharedPreferences) 
     }
 
     fun updateRemember(v: Boolean) { remember = v; prefs.edit { putBoolean(K_REMEMBER, v) } }
-    fun updateSpicyOnly(v: Boolean) { spicyOnly = v; prefs.edit { putString(K_RATINGS, if (v) "spicy" else "all") }; restart() }
+    fun updateAdultOnly(v: Boolean) { adultOnly = v; prefs.edit { putString(K_RATINGS, if (v) "adult" else "all") }; restart() }
     fun updateTheme(v: Boolean) { theme = v; prefs.edit { putBoolean(K_THEME, v) }; restart() }
     fun updateAccent(hex: String) { if (HEX.matches(hex)) { accent = hex; prefs.edit { putString(K_ACCENT, hex) }; restart() } }
     fun updateLock(v: Boolean) { lock = v; prefs.edit { putBoolean(K_LOCK, v) } }
@@ -172,7 +172,7 @@ class SpiceMode(private val app: Context, private val prefs: SharedPreferences) 
 
     /** Prepended to the page script in spice pages: the site settings to start with (comixium.js). */
     fun startConfig(): String = JSONObject()
-        .put("ratings", JSONArray(if (spicyOnly) listOf("erotica", "pornographic") else listOf("safe", "suggestive", "erotica", "pornographic")))
+        .put("ratings", JSONArray(if (adultOnly) listOf("erotica", "pornographic") else listOf("safe", "suggestive", "erotica", "pornographic")))
         .put("theme", if (theme) JSONObject().put("bg", BASE_BG).put("text", BASE_TEXT).put("accent", accent) else JSONObject.NULL)
         .put("private", private)
         .put("auth", if (account == Account.MAIN) mainAuthStore ?: JSONObject.NULL else JSONObject.NULL)
