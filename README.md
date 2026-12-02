@@ -21,9 +21,9 @@
   <img alt="MIT License" src="https://img.shields.io/badge/license-MIT-22282A?labelColor=66E8FA">
 </p>
 
-| Home | Series | Reader | Search | More |
+| Home | Series | Reader | Spice mode | More |
 | :---: | :---: | :---: | :---: | :---: |
-| <img src="docs/images/screen-home.png" width="160" alt="Home tab"> | <img src="docs/images/screen-series.png" width="160" alt="Series page"> | <img src="docs/images/screen-reader.png" width="160" alt="Full screen reader"> | <img src="docs/images/screen-search.png" width="160" alt="Search"> | <img src="docs/images/screen-more.png" width="160" alt="More tab"> |
+| <img src="docs/images/screen-home.png" width="160" alt="Home tab"> | <img src="docs/images/screen-series.png" width="160" alt="Series page"> | <img src="docs/images/screen-reader.png" width="160" alt="Full screen reader"> | <img src="docs/images/screen-spice.png" width="160" alt="Spice settings"> | <img src="docs/images/screen-more.png" width="160" alt="More tab"> |
 
 ## Why Comixium
 
@@ -43,6 +43,7 @@ Pick Mihon instead if you want one library across many sites, or a library that 
 
 - Bottom tabs for Home, Browse, Library, History and More, each remembering where you were
 - Native top bar, search with recent searches, and Back that goes where you expect (popups close first)
+- Pages switch at once to a skeleton while they load, and pages seen in the last few minutes open instantly, Back included
 - Pull to refresh, proper offline and site-down screens
 - Switches to comix.to automatically when comix.ws is down
 
@@ -82,10 +83,11 @@ Pick Mihon instead if you want one library across many sites, or a library that 
 
 **Spice mode**
 
-- A private session for adult titles, turned on from More (or a top bar button): its own pages, site settings and downloads, with the content filter set to erotica and pornographic and a rosy theme
+- A private session for adult titles, turned on from More or a top bar button: its own pages, login, site settings and downloads, kept apart from the rest of the app
+- Content filter set to erotica and pornographic (or all ratings), with the site's dark colours and a rose, ruby, coral or magenta accent
 - Private by default: signed out of comix, with saved titles, history and the page you stopped on kept only on the phone (Library and History show them); export and import them as a file
 - Or use your comix account, or a separate account only for spice mode
-- Optional fingerprint or PIN before it turns on; screenshots blocked and hidden from recent apps while on (screenshots can be allowed); off at every launch unless remembered
+- Optional fingerprint, face or PIN before it turns on; screenshots blocked and the app hidden from recent apps while it's on (screenshots can be allowed); off at every launch unless remembered
 - Needs Android System WebView 123 or newer
 
 **Handy extras**
@@ -104,7 +106,7 @@ Pick Mihon instead if you want one library across many sites, or a library that 
 
 **Updating:** Comixium offers new versions itself (Settings → Updates). Installing the newer APK over the old one works too. Login and settings are kept.
 
-**Betas:** newer builds appear on the [releases page](https://github.com/notsonata/comixium/releases) as betas (`1.10.0-beta.1`, `beta.2`…) before they've been tested on a phone; the release drops the suffix. The latest release is always the newest tested one. To be offered betas in the app, turn on Settings → Updates → Pre-releases.
+**Betas:** newer builds appear on the [releases page](https://github.com/notsonata/comixium/releases) as betas (`2.0.0-beta.1`, `beta.2`…) before they've been tested on a phone; the release drops the suffix. The latest release is always the newest tested one. To be offered betas in the app, turn on Settings → Updates → Pre-releases.
 
 **Coming from a version before 1.7.0:** uninstall it first. 1.7.0 is signed with a new key, so Android won't install it over older versions. You'll need to log in again.
 
@@ -135,7 +137,7 @@ Tap the download button next to a chapter, or a series page's Download button to
 <details>
 <summary><b>What is spice mode?</b></summary>
 <br>
-A separate session for adult titles: More → Spice mode. It runs in its own WebView profile, so its login, cookies, site settings, history and downloads are kept apart from the app's, and nothing from it shows outside spice mode. By default it's signed out of comix: Save (in place of Follow) and the chapters you read are kept on the phone only, in Library and History, and comments are read-only. Spice settings can switch it to your comix account (what you read then goes to that account, on every device) or to a separate account. It can ask for the phone's screen lock before turning on, and blocks screenshots (which also hides the app in recent apps) while on, unless screenshots are allowed in Spice settings. Back up the private library and history with Export in Spice settings.
+A separate session for adult titles: More → Spice mode, or the top bar button (turned on in Spice settings). It runs in its own WebView profile, so its login, cookies, site settings, history and downloads are kept apart from the app's, and nothing from it shows outside spice mode. By default it's signed out of comix: Save (in place of Follow) and the chapters you read are kept on the phone only, in Library and History, and comments are read-only. Spice settings can switch it to your comix account (what you read then goes to that account, on every device) or to a separate account. It can ask for the phone's screen lock before turning on, and blocks screenshots (which also hides the app in recent apps) while on, unless screenshots are allowed in Spice settings. Back up the private library and history with Export in Spice settings.
 </details>
 
 <details>
@@ -153,7 +155,7 @@ The app hooks into parts of the site, and a daily check flags when comix changes
 <details>
 <summary><b>Where are the settings?</b></summary>
 <br>
-While reading, the gear in the reader controls opens every reader option in one sheet: tapping, volume keys, zoom, full screen, controls layout and the site's own reader settings. More → App settings has the same reader options plus home page blocks, titles per row, notifications, updates, mobile optimizations, the back animation and its speed, ad blocking, domain and cache. The site's general settings (theme, content filter) open from More → Theme & content filter.
+While reading, the gear in the reader controls opens every reader option in one sheet: tapping, volume keys, zoom, full screen, controls layout and the site's own reader settings. More → App settings has the same reader options plus home page blocks, titles per row, notifications, updates, mobile optimizations, the back animation and its speed, ad blocking, domain and cache. The site's general settings (theme, content filter) open from More → Theme & content filter. Spice mode has its own in More → Spice settings: switching, content filter, theme, account, screen lock, screenshots and backup.
 </details>
 
 <details>
