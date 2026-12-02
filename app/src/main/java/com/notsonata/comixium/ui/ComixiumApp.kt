@@ -394,7 +394,6 @@ private fun AppContent(engine: WebEngine, spiceSettings: Boolean, setSpiceSettin
                     onSearch = if (Site.pathOnly(current?.url).startsWith("/browse")) null else ({ searchOpen = true }),
                     onLogin = { siteAction("openLogin") },
                     onNotifications = { openInMore("/user?tab=notifs") },
-                    onProfile = { openInMore("/user?tab=settings") },
                     onShare = current?.takeIf { Site.isTitleUrl(it.url) }?.let { t ->
                         { Downloads.shareText(context, t.displayTitle, listOf(t.displayTitle, t.url).filter { !it.isNullOrBlank() }.joinToString("\n")) }
                     },
