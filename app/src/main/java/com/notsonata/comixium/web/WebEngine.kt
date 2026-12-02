@@ -13,6 +13,7 @@ import com.notsonata.comixium.offline.ChapterDownloads
 import com.notsonata.comixium.offline.ChapterLink
 import com.notsonata.comixium.offline.Connectivity
 import com.notsonata.comixium.offline.DownloadPrefs
+import com.notsonata.comixium.spice.SpiceMode
 import com.notsonata.comixium.ui.theme.ComixColors
 import com.notsonata.comixium.ui.theme.withSiteTheme
 import kotlinx.coroutines.Dispatchers
@@ -49,8 +50,45 @@ class WebEngine(private val app: Application) {
         it.domain = { domain }
     }
 
+    /** Spice mode: a private session in its own WebView profile (see SpiceMode). */
+    val spice = SpiceMode(app, prefs).also {
+        it.onSwitch = { on -> if (!on) closeSpiceTabs(); pushPagePrefs() }
+        it.onRestart = { closeSpiceTabs() }
+        it.onData = { pushSpice() }
+    }
+
+    private var spiceDownloadsMade = false
+
+    /** Spice mode's downloads: their own folder, prepared in the spice profile. */
+    val spiceDownloads: ChapterDownloads by lazy {
+        spiceDownloadsMade = true
+        ChapterDownloads(app, adBlocker, downloadPrefs, connectivity, File(app.filesDir, "downloads-spice"), SpiceMode.PROFILE).also {
+            it.onChange = { pushDownloadStates() }
+            it.domain = { domain }
+            // Made after the app came on screen: catch up with it.
+            (services as? android.content.Context)?.let { a -> it.collectors.forEach { pc -> pc.retarget(a) } }
+            it.setForeground(foreground)
+        }
+    }
+
+    /** Whether the app is on screen (downloads prepare chapters only then). */
+    private var foreground = false
+
+    fun setForeground(on: Boolean) {
+        foreground = on
+        allDownloads.forEach { it.setForeground(on) }
+    }
+
+    /** The downloads the screens show: spice mode's while it's on. */
+    val activeDownloads: ChapterDownloads get() = if (spice.on) spiceDownloads else downloads
+
+    fun downloadsFor(tab: WebTab): ChapterDownloads = if (tab.spice) spiceDownloads else downloads
+
+    /** Every download queue made so far (spice mode's only once used). */
+    val allDownloads: List<ChapterDownloads> get() = if (spiceDownloadsMade) listOf(downloads, spiceDownloads) else listOf(downloads)
+
     /** "Prefer scanlator": where Prev and Next go from the chapter a page shows. */
-    val chapterChoices = ChapterChoices(downloads.finder, { connectivity.online }, { domain }).also {
+    val chapterChoices = ChapterChoices({ activeDownloads.finder }, { connectivity.online }, { domain }).also {
         it.onFound = { path -> pushChapterChoice(path) }
     }
 
@@ -99,9 +137,11 @@ class WebEngine(private val app: Application) {
     private val readToDelete = mutableSetOf<ChapterLink>()
 
     /** A reader page reached the end of its chapter. */
-    fun onReadEnd(link: ChapterLink) {
-        if (!downloads.isDownloaded(link)) return
-        downloads.markRead(link)
+    fun onReadEnd(tab: WebTab, link: ChapterLink) {
+        if (tab.spice && spice.private) spice.onReadEnd(link)
+        val d = downloadsFor(tab)
+        if (!d.isDownloaded(link)) return
+        d.markRead(link)
         if (downloadPrefs.deleteAfterRead) readToDelete += link
     }
 
@@ -111,17 +151,18 @@ class WebEngine(private val app: Application) {
         val shown = tabs.values.filter { it.isCreated }.mapNotNull { ChapterLink.parse(Site.pathOnly(it.url)) }.toSet()
         readToDelete.filter { it !in shown }.forEach { link ->
             readToDelete -= link
-            downloads.delete(link)
+            allDownloads.forEach { d -> if (d.isDownloaded(link)) d.delete(link) }
         }
     }
 
     /** A page's download button: start the chapter, or ask about one already saved or on its way. */
-    fun onDownloadTap(link: ChapterLink, series: String, label: String, group: String, cover: String) {
-        if (downloads.isDownloaded(link) || downloads.itemFor(link) != null) {
+    fun onDownloadTap(tab: WebTab, link: ChapterLink, series: String, label: String, group: String, cover: String) {
+        val d = downloadsFor(tab)
+        if (d.isDownloaded(link) || d.itemFor(link) != null) {
             downloadPrompt = link
             return
         }
-        downloads.enqueue(ChapterDownloads.Request(link, domain, series, label, group, cover))
+        d.enqueue(ChapterDownloads.Request(link, domain, series, label, group, cover))
     }
 
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
@@ -141,11 +182,19 @@ class WebEngine(private val app: Application) {
     var domain by mutableStateOf(prefs.getString(KEY_DOMAIN, null)?.takeIf { it in Site.DOMAINS } ?: Site.DOMAINS[0])
         private set
 
-    var colors by mutableStateOf(loadCachedTheme())
-        private set
+    /** The site's colours, from the pages: spice mode keeps its own (its pages have their own theme). */
+    private var mainColors by mutableStateOf(loadCachedTheme(KEY_THEME, KEY_THEME_LIGHT))
+    private var spiceColors by mutableStateOf(loadCachedTheme(KEY_THEME_SPICE, KEY_THEME_SPICE_LIGHT))
+    val colors: ComixColors get() = if (spice.on) spiceColors else mainColors
 
-    var auth by mutableStateOf(AuthState.UNKNOWN)
+    /** Signed in to comix in the app's own pages. */
+    var mainAuth by mutableStateOf(AuthState.UNKNOWN)
         private set
+    /** Signed in in spice mode's pages (its own profile). */
+    private var spiceAuth by mutableStateOf(AuthState.UNKNOWN)
+
+    /** Who the pages on screen are signed in as: spice mode's own while it's on. */
+    val auth: AuthState get() = if (spice.on) spiceAuth else mainAuth
 
     /** Signed in the last time a page said (kept, so the background check can skip signed-out phones). */
     val lastSignedIn: Boolean get() = prefs.getBoolean(KEY_SIGNED_IN, true)
@@ -198,9 +247,71 @@ class WebEngine(private val app: Application) {
 
     private val tabs = linkedMapOf<String, WebTab>()
 
-    /** Tabs live as long as the process, so switching tabs or recreating the activity keeps pages. */
-    fun tab(key: String, startPath: String?, preferOffline: Boolean = false): WebTab =
-        tabs.getOrPut(key) { WebTab(key, startPath, this, preferOffline) }
+    /**
+     * Tabs live as long as the process, so switching tabs or recreating the activity keeps pages.
+     * In spice mode the same names give spice mode's own tabs (its profile), closed when it ends.
+     */
+    fun tab(key: String, startPath: String?, preferOffline: Boolean = false): WebTab {
+        val spiceTab = spice.on
+        val k = if (spiceTab) SPICE_PREFIX + key else key
+        return tabs.getOrPut(k) { WebTab(k, startPath, this, preferOffline, if (spiceTab) SpiceMode.PROFILE else null) }
+    }
+
+    /** Closes spice mode's tabs: their pages go, and nothing of them stays in memory. */
+    private fun closeSpiceTabs() {
+        val closing = tabs.keys.filter { it.startsWith(SPICE_PREFIX) }.mapNotNull { tabs.remove(it) }
+        if (activeTab?.spice == true) activeTab = null
+        // Once the screens have moved off them.
+        main.postDelayed({ closing.forEach { it.destroy() } }, 800)
+    }
+
+    /**
+     * Spice mode on or off, from a switch: turning it on asks for the screen lock first when spice
+     * settings say so.
+     */
+    fun requestSpice(on: Boolean) {
+        if (!on) { spice.turnOff(); return }
+        if (spice.on || !spice.supported) return
+        val s = services
+        if (spice.lock && s != null && s.canUnlock) s.unlock("Turn on spice mode") { ok -> if (ok) turnSpiceOn() }
+        else if (!spice.lock || s?.canUnlock == false) turnSpiceOn()
+    }
+
+    /** Whether spice mode was resumed (or tried) at this launch. */
+    private var spiceResumeTried = false
+
+    /** At launch: spice mode back on when it's remembered as on (after the screen lock, if set). */
+    fun resumeSpice() {
+        if (spiceResumeTried) return
+        spiceResumeTried = true
+        if (spice.resumeOnLaunch) requestSpice(true)
+    }
+
+    /**
+     * Turns spice mode on. On "Your comix account" the app pages' record of the login is read first,
+     * so spice pages start signed in to it.
+     */
+    private fun turnSpiceOn() {
+        val from = tabs.values.firstOrNull { it.isCreated && !it.spice && Site.isSiteUrl(it.url) }
+        if (spice.account != SpiceMode.Account.MAIN || from == null) { spice.turnOn(); return }
+        var done = false
+        val go = { if (!done) { done = true; spice.turnOn() } }
+        from.js("(function(){try{return localStorage.getItem('auth')}catch(e){return null}})()") { v ->
+            spice.mainAuthStore = runCatching { org.json.JSONArray("[$v]").opt(0) as? String }.getOrNull()
+            go()
+        }
+        // A page that doesn't answer doesn't hold it up.
+        main.postDelayed({ go() }, 1500)
+    }
+
+    /** Tells spice pages what spice mode keeps about their series (saved, read, where to continue). */
+    fun pushSpice() {
+        tabs.values.filter { it.isCreated && it.spice }.forEach { it.pushSpice() }
+    }
+
+    /** The page script for a tab: spice pages start with their settings (see SpiceMode.startConfig). */
+    fun pageScriptFor(spiceTab: Boolean): String =
+        if (spiceTab) "window.__cxSpice=${spice.startConfig()};\n$pageScript" else pageScript
 
     val createdTabs: Collection<WebTab> get() = tabs.values
 
@@ -288,29 +399,43 @@ class WebEngine(private val app: Application) {
         blockedCount++
     }
 
-    fun onPageState(state: PageState) {
-        if (state.auth != AuthState.UNKNOWN && state.auth != auth) {
-            auth = state.auth
+    fun onPageState(tab: WebTab, state: PageState) {
+        if (tab.spice) {
+            // Spice pages never change the app's own sign-in or colours.
+            if (state.auth != AuthState.UNKNOWN) spiceAuth = state.auth
+            if (state.theme.isNotEmpty()) {
+                val next = ComixColors().withSiteTheme(state.theme, state.isLightTone)
+                if (next != spiceColors) {
+                    spiceColors = next
+                    saveTheme(KEY_THEME_SPICE, KEY_THEME_SPICE_LIGHT, state)
+                }
+            }
+            return
+        }
+        if (state.auth != AuthState.UNKNOWN && state.auth != mainAuth) {
+            mainAuth = state.auth
             prefs.edit { putBoolean(KEY_SIGNED_IN, state.auth == AuthState.LOGGED_IN) }
         }
         if (state.theme.isNotEmpty()) {
             val next = ComixColors().withSiteTheme(state.theme, state.isLightTone)
-            if (next != colors) {
-                colors = next
-                prefs.edit {
-                    putString(KEY_THEME, JSONObject(state.theme).toString())
-                    putBoolean(KEY_THEME_LIGHT, state.isLightTone)
-                }
+            if (next != mainColors) {
+                mainColors = next
+                saveTheme(KEY_THEME, KEY_THEME_LIGHT, state)
             }
         }
     }
 
-    private fun loadCachedTheme(): ComixColors {
-        val raw = prefs.getString(KEY_THEME, null) ?: return ComixColors()
+    private fun saveTheme(key: String, lightKey: String, state: PageState) = prefs.edit {
+        putString(key, JSONObject(state.theme).toString())
+        putBoolean(lightKey, state.isLightTone)
+    }
+
+    private fun loadCachedTheme(key: String, lightKey: String): ComixColors {
+        val raw = prefs.getString(key, null) ?: return ComixColors()
         return runCatching {
             val o = JSONObject(raw)
             val map = o.keys().asSequence().associateWith { o.getString(it) }
-            ComixColors().withSiteTheme(map, prefs.getBoolean(KEY_THEME_LIGHT, false))
+            ComixColors().withSiteTheme(map, prefs.getBoolean(lightKey, false))
         }.getOrDefault(ComixColors())
     }
 
@@ -324,7 +449,10 @@ class WebEngine(private val app: Application) {
         private const val KEY_DOMAIN = "domain"
         private const val KEY_THEME = "theme_vars"
         private const val KEY_THEME_LIGHT = "theme_light"
+        private const val KEY_THEME_SPICE = "spice_theme_vars"
+        private const val KEY_THEME_SPICE_LIGHT = "spice_theme_light"
         private const val KEY_ADBLOCK = "adblock"
+        private const val SPICE_PREFIX = "spice:"
         private const val KEY_SIGNED_IN = "signed_in"
     }
 }

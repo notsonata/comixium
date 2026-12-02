@@ -30,6 +30,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.notsonata.comixium.BuildConfig
+import com.notsonata.comixium.spice.SpiceMode
 import com.notsonata.comixium.ui.icons.Lucide
 import com.notsonata.comixium.ui.theme.LocalComixColors
 import com.notsonata.comixium.ui.theme.Poppins
@@ -65,6 +66,10 @@ fun MoreScreen(
     /** Under the version: how the last update check went; null hides the row (debug builds). */
     updateStatus: String? = null,
     onCheckUpdates: (() -> Unit)? = null,
+    /** Spice mode's switch and settings; null leaves them out. */
+    spice: SpiceMode? = null,
+    onSpiceToggle: (Boolean) -> Unit = {},
+    onSpiceSettings: () -> Unit = {},
 ) {
     val c = LocalComixColors.current
     Column(
@@ -75,18 +80,30 @@ fun MoreScreen(
                 LinkRow(Lucide.Download, "Update to $update", subtitle = "See what's new", accent = true, onClick = onUpdate)
             }
         }
-        Section("ACCOUNT") {
+        val spiceOn = spice?.on == true
+        if (spiceOn && spice!!.private) SpicePrivateAccount(onSpiceSettings)
+        else Section("ACCOUNT") {
             // Notifications sit behind the bell in the top bar; Backup is a tab on the profile page.
             if (auth == AuthState.LOGGED_IN) {
                 LinkRow(Lucide.User, "Profile") { onOpen("/user") }
                 LinkRow(Lucide.Layers, "My collections") { onOpen("/user?tab=collections") }
                 LinkRow(Lucide.Settings, "Account settings") { onOpen("/user?tab=settings") }
-                LinkRow(Lucide.LogOut, "Sign out", danger = true, chevron = false, onClick = onSignOut)
+                if (spiceOn && spice!!.account == SpiceMode.Account.MAIN) {
+                    // Signing out here would sign the app's own pages out too (it's the same login).
+                    LinkRow(Lucide.Flame, "Spice mode uses your comix account", subtitle = "Change it in spice settings", onClick = onSpiceSettings)
+                } else {
+                    LinkRow(Lucide.LogOut, "Sign out", danger = true, chevron = false, onClick = onSignOut)
+                }
             } else {
-                LinkRow(Lucide.LogIn, "Log in", subtitle = "Sync your library and reading progress", accent = true, onClick = onLogin)
+                LinkRow(
+                    Lucide.LogIn, "Log in",
+                    subtitle = if (spiceOn) "To the account spice mode uses" else "Sync your library and reading progress",
+                    accent = true, onClick = onLogin,
+                )
                 LinkRow(Lucide.UserPlus, "Create an account", onClick = onRegister)
             }
         }
+        if (spice != null) SpiceMoreSection(spice, onSpiceToggle, onSpiceSettings)
         Section("OFFLINE") {
             LinkRow(Lucide.Download, "Downloads", subtitle = "Downloading, and download settings", onClick = onDownloads)
         }

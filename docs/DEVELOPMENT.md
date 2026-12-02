@@ -146,6 +146,43 @@ part; set from the reader settings' Chapters section):
   self-update needs no confirmation once installs from Comixium are allowed). Debug builds don't
   check.
 
+### Spice mode
+
+A private session for adult titles (`spice/`). `SpiceMode` holds its settings and state; while it's
+on, `WebEngine.tab` hands out spice mode's own tabs (keys prefixed `spice:`) in the WebView profile
+`spice` (androidx.webkit `ProfileStore`, Android System WebView 123+, `MULTI_PROFILE`): their own
+cookies, storage, cache and site settings. `WebTab` sets the profile before the WebView's first use.
+Turning it off closes those tabs; the shell (`ComixiumApp`) is keyed on the mode, so each mode starts
+with its own screens and back history. Sign-in state and site colours are kept per mode
+(`WebEngine.onPageState`), so spice pages never change the app's own.
+
+- **Start config.** Spice pages get `window.__cxSpice` before the page script
+  (`SpiceMode.startConfig`): content ratings, the theme (`#22282a`, `#c8d4d8`, an accent) and whether
+  it's private. The page script writes them into the site's `settings_v2` before the site reads it,
+  each only when it changed since the last write (`comixium.spiceRatings`, `comixium.spiceTheme`), so
+  changes made in the site's own Theme & content filter dialog stay. Changing a setting that pages
+  load with bumps `generation` and the spice pages start over.
+- **Private reading** (the default account mode): signed out of comix. The page script
+  (`data-cx-spice-private`) hides Follow, Collect, Rate, bookmarks, likes, votes and the comment
+  composer, puts a Save button in `.mpage__cta-aux` (`spiceSave`), reports the reader's page from
+  `.rpage-progress__seg.is-active` (`spiceRead`, throttled), and gets back what the app keeps about the
+  series (`setSpice`): saved, chapters read (`readEnd`), and where to continue (a Continue button in
+  place of Start reading, `#page=N`). `SpiceData` (pure, unit-tested) holds the library, history and
+  read chapters, keyed by the series id so renamed slugs keep their entries; `SpiceStore` writes it
+  atomically to `files/spice/`, with covers beside it. Library and History show native lists
+  (`SpiceScreens.kt`) instead of the site's account pages. Export and import use the same JSON
+  (`kind: "spice"`, validated on import, merged newest-first).
+- **Account modes.** "Your comix account" copies the app profile's comix cookies (HttpOnly included,
+  via `CookieManager.getCookie`) and the site's `auth` store (read from an app page, written by the
+  page script) into the spice profile each time it turns on. "A separate account" logs in inside
+  spice mode only. Changing modes signs the spice profile out (cookies and site storage cleared).
+- **Privacy.** Optional screen lock before it turns on (`BiometricPrompt` with
+  `BIOMETRIC_WEAK | DEVICE_CREDENTIAL` on Android 11+, device credential on 10,
+  `KeyguardManager.createConfirmDeviceCredentialIntent` on 8 and 9); `FLAG_SECURE` while on, unless
+  turned off; off at every launch unless Remember is on. Spice downloads are their own
+  `ChapterDownloads` (`files/downloads-spice/`, collector pages in the spice profile). No
+  notifications come from spice mode.
+
 ### Page changes
 
 The site opens a link by fetching the next page (with its data) and swapping it in (a Turbo-like
@@ -282,6 +319,7 @@ Changelog style: short headed bullet lists, no first person.
 | `app/src/main/java/.../web` | Web engine: tabs, Back, links, ad blocker, prefs, downloads, Prefer scanlator |
 | `app/src/main/java/.../offline` | Downloads: queue, hidden collector pages, store, offline server |
 | `app/src/main/java/.../alerts` | Background check, new-chapter notifications |
+| `app/src/main/java/.../spice` | Spice mode: settings, profile, private library and history |
 | `app/src/main/java/.../update` | Update check, download and install |
 | `app/src/main/assets/inject` | Page script and stylesheet injected into comix pages |
 | `app/src/main/assets/adblock` | Ad and tracker host list |

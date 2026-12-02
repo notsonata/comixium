@@ -67,6 +67,12 @@ fun ComixTopBar(
     sections: List<String>? = null,
     selectedSection: Int = 0,
     onSection: (Int) -> Unit = {},
+    /** Spice mode is on: a "Spice" tag beside the actions. */
+    spiceOn: Boolean = false,
+    /** The top bar's spice switch (a spice setting), or null for none. */
+    onSpiceToggle: (() -> Unit)? = null,
+    /** False hides Log in, the bell and the account icon (spice mode's private reading). */
+    accountControls: Boolean = true,
 ) {
     val c = LocalComixColors.current
     Row(
@@ -128,9 +134,12 @@ fun ComixTopBar(
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(0.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (spiceOn) SpiceTag(onSpiceToggle)
+            else if (onSpiceToggle != null) BarIcon(Lucide.Flame, "Turn on spice mode", onSpiceToggle)
             if (onSearch != null) BarIcon(Lucide.Search, "Search", onSearch)
             if (onShare != null) BarIcon(Lucide.Share, "Share", onShare)
-            when (auth) {
+            if (!accountControls) Spacer(Modifier.width(4.dp))
+            else when (auth) {
                 AuthState.LOGGED_IN -> {
                     BarIcon(Lucide.Bell, "Notifications", onNotifications)
                     BarIcon(Lucide.User, "Account settings", onProfile)

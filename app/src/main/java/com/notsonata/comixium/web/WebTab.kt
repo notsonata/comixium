@@ -10,7 +10,6 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.view.ViewGroup
-import android.webkit.CookieManager
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -49,7 +48,12 @@ class WebTab(
     private val engine: WebEngine,
     /** Open downloaded chapters from disk even when online (the Downloaded screen's reader). */
     val preferOffline: Boolean = false,
+    /** The WebView profile (spice mode's), or null for the app's own. */
+    val profile: String? = null,
 ) {
+    /** A spice mode tab: its own profile, login and site settings. */
+    val spice: Boolean get() = profile != null
+
     var url by mutableStateOf<String?>(null)
         private set
     var title by mutableStateOf("")
@@ -257,6 +261,8 @@ class WebTab(
     @SuppressLint("SetJavaScriptEnabled")
     private fun installWebView() {
         val wv = WebView(contextWrapper)
+        // Before anything loads: the profile can't change once the WebView is used.
+        if (profile != null && WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) WebViewCompat.setProfile(wv, profile)
         wv.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         wv.setBackgroundColor(engine.colors.bg.toArgb())
         // Keep the renderer at foreground priority while this tab is on screen.
@@ -305,7 +311,7 @@ class WebTab(
                 false
             }
         }
-        CookieManager.getInstance().apply {
+        cookieManagerFor(profile).apply {
             setAcceptCookie(true)
             setAcceptThirdPartyCookies(wv, true)
         }
@@ -313,7 +319,7 @@ class WebTab(
 
         val documentStart = WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
         if (documentStart) {
-            WebViewCompat.addDocumentStartJavaScript(wv, engine.pageScript, Site.ORIGIN_RULES)
+            WebViewCompat.addDocumentStartJavaScript(wv, engine.pageScriptFor(spice), Site.ORIGIN_RULES)
         }
         if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
             WebViewCompat.addWebMessageListener(wv, "ComixiumNative", Site.ORIGIN_RULES) { _, message, _, isMainFrame, _ ->
@@ -332,6 +338,11 @@ class WebTab(
             runCatching { org.json.JSONObject(json) }.getOrNull()?.let { engine.onPagePref(it.optString("key"), it.opt("value")) }
             return
         }
+        if (spice && (PageState.type(json) == "spiceSave" || PageState.type(json) == "spiceRead")) {
+            val o = runCatching { org.json.JSONObject(json) }.getOrNull() ?: return
+            onSpiceMessage(o)
+            return
+        }
         if (PageState.type(json) == "appTab") {
             val o = runCatching { org.json.JSONObject(json) }.getOrNull() ?: return
             o.optString("tab").takeIf { it == "library" || it == "history" }?.let { engine.tabRequest = it }
@@ -344,7 +355,7 @@ class WebTab(
         }
         if (PageState.type(json) == "readEnd") {
             val o = runCatching { org.json.JSONObject(json) }.getOrNull() ?: return
-            ChapterLink.parse(o.optString("path"))?.let(engine::onReadEnd)
+            ChapterLink.parse(o.optString("path"))?.let { engine.onReadEnd(this, it) }
             return
         }
         if (PageState.type(json) == "downloadMany") {
@@ -360,7 +371,7 @@ class WebTab(
         if (PageState.type(json) == "download") {
             val o = runCatching { org.json.JSONObject(json) }.getOrNull() ?: return
             val link = ChapterLink.parse(o.optString("path")) ?: return
-            engine.onDownloadTap(link, o.optString("series"), o.optString("label"), o.optString("group"), o.optString("cover"))
+            engine.onDownloadTap(this, link, o.optString("series"), o.optString("label"), o.optString("group"), o.optString("cover"))
             return
         }
         PageDownload.parse(json)?.let { d ->
@@ -372,9 +383,10 @@ class WebTab(
         isReader = state.isReader || Site.isReaderUrl(state.url)
         dialogOpen = state.dialogOpen
         dialogSubpage = state.dialogSubpage
-        engine.onPageState(state)
+        engine.onPageState(this, state)
         js(engine.pagePrefsCall())
         pushDownloadStates()
+        pushSpice()
         val action = pendingAction
         if (action != null && state.auth != AuthState.UNKNOWN) {
             pendingAction = null
@@ -382,11 +394,45 @@ class WebTab(
         }
     }
 
+    /** Spice mode's private reading: a title saved or unsaved, or the page reached in a chapter. */
+    private fun onSpiceMessage(o: org.json.JSONObject) {
+        val sm = engine.spice
+        if (!sm.private) return
+        val cover = o.optString("cover").takeIf { it.startsWith("https://") }.orEmpty()
+        when (o.optString("t")) {
+            "spiceSave" -> {
+                val slug = ChapterLink.seriesSlugOf(o.optString("path")) ?: return
+                sm.onSave(slug, o.optString("title"), cover, o.optBoolean("saved"))
+            }
+            "spiceRead" -> {
+                val link = ChapterLink.parse(o.optString("path")) ?: return
+                sm.onRead(link.seriesSlug, o.optString("title"), cover, link.path, o.optString("label"), o.optInt("page"), o.optInt("pages"))
+            }
+        }
+    }
+
+    /** Tells a spice page what spice mode keeps about its series. */
+    fun pushSpice() {
+        if (!created || !spice || !Site.isSiteUrl(url)) return
+        engine.spice.pageCall(Site.pathOnly(url))?.let { js(it) }
+    }
+
+    /** Closes the tab for good (spice mode ending): its WebView goes. */
+    fun destroy() {
+        if (!created) return
+        created = false
+        (container.parent as? ViewGroup)?.removeView(container)
+        runCatching {
+            webView.stopLoading()
+            webView.destroy()
+        }
+    }
+
     /** Tells a series or chapter page which of its chapters are downloaded or on their way. */
     fun pushDownloadStates() {
         if (!created || !Site.isSiteUrl(url)) return
         val slug = ChapterLink.seriesSlugOf(Site.pathOnly(url)) ?: return
-        val states = org.json.JSONObject(engine.downloads.pageStates(slug) as Map<*, *>)
+        val states = org.json.JSONObject(engine.downloadsFor(this).pageStates(slug) as Map<*, *>)
         js("window.__comixium && window.__comixium.setDownloads($states)")
     }
 
@@ -453,7 +499,7 @@ class WebTab(
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
             val target = request.url.toString()
             val mode = OfflineServer.Mode(online = engine.connectivity.online, preferOffline = preferOffline, replaying = replaying)
-            val served = runCatching { engine.downloads.server.lookup(target, request.method, request.isForMainFrame, mode) }.getOrNull()
+            val served = runCatching { engine.downloadsFor(this@WebTab).server.lookup(target, request.method, request.isForMainFrame, mode) }.getOrNull()
             if (request.isForMainFrame) replaying = served?.isPage == true
             if (served != null) {
                 val stream = served.open()
@@ -471,7 +517,7 @@ class WebTab(
 
         override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
             loading = true
-            if (injectManually && Site.isSiteUrl(url)) view.evaluateJavascript(engine.pageScript, null)
+            if (injectManually && Site.isSiteUrl(url)) view.evaluateJavascript(engine.pageScriptFor(spice), null)
         }
 
         override fun onPageCommitVisible(view: WebView, url: String) {
@@ -487,7 +533,7 @@ class WebTab(
                 view.clearHistory()
             }
             canGoBack = backTarget() >= 0
-            if (injectManually && Site.isSiteUrl(url)) view.evaluateJavascript(engine.pageScript, null)
+            if (injectManually && Site.isSiteUrl(url)) view.evaluateJavascript(engine.pageScriptFor(spice), null)
             if (error == null && Site.isSiteUrl(url)) engine.onLoadSucceeded(Site.hostOf(url))
         }
 
@@ -539,7 +585,7 @@ class WebTab(
             val id = OfflineServer.chapterIdOfApi(failedUrl) ?: OfflineServer.chapterIdOfState(failedUrl) ?: return
             main.post {
                 val here = ChapterLink.parse(Site.pathOnly(url)) ?: return@post
-                if (here.chapterId != id || !engine.downloads.server.hasChapter(id) || reopened == here.path) return@post
+                if (here.chapterId != id || !engine.downloadsFor(this@WebTab).server.hasChapter(id) || reopened == here.path) return@post
                 reopened = here.path
                 webView.reload()
             }
@@ -548,7 +594,7 @@ class WebTab(
         /** The same for a downloaded chapter's page itself (rather than trying the other domain). */
         private fun reopenPage(failedUrl: String): Boolean {
             val link = ChapterLink.parse(Site.pathOnly(failedUrl)) ?: return false
-            if (!engine.downloads.server.hasChapter(link.chapterId) || reopened == link.path) return false
+            if (!engine.downloadsFor(this@WebTab).server.hasChapter(link.chapterId) || reopened == link.path) return false
             reopened = link.path
             main.post { webView.loadUrl(failedUrl) }
             return true

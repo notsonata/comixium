@@ -30,7 +30,13 @@ import java.io.ByteArrayInputStream
  * its page is being drawn, so it has to be attached and visible, just covered.
  * One job at a time (callers wait their turn), on the main thread.
  */
-class PageCollector(private val app: Context, private val adBlocker: AdBlocker, private val script: String) {
+class PageCollector(
+    private val app: Context,
+    private val adBlocker: AdBlocker,
+    private val script: String,
+    /** A WebView profile to use instead of the app's own (spice mode's). */
+    private val profile: String? = null,
+) {
 
     /** What to do on the page; sent to collect.js when it says hello. */
     data class Job(
@@ -156,6 +162,7 @@ class PageCollector(private val app: Context, private val adBlocker: AdBlocker, 
     @SuppressLint("SetJavaScriptEnabled")
     private fun create(): WebView {
         val wv = WebView(context)
+        if (profile != null && WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) WebViewCompat.setProfile(wv, profile)
         wv.layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         wv.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         wv.isFocusable = false

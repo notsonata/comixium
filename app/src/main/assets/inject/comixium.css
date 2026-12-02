@@ -879,3 +879,49 @@ html[data-cx-offline] .toast.cx-net-error { display: none !important; }
   aspect-ratio: 2 / 3;
   margin-bottom: 8px;
 }
+
+/* --- Spice mode, private: signed out of comix, so its account controls go ------------------- */
+html[data-cx-spice-private] .mpage__follow,
+html[data-cx-spice-private] .mpage__collect,
+html[data-cx-spice-private] .mpage__rate,
+html[data-cx-spice-private] .mchap-bookmark,
+html[data-cx-spice-private] .cm-editor,
+html[data-cx-spice-private] .cm-item__ctrls,
+html[data-cx-spice-private] .rpage-chap-ending__like,
+html[data-cx-spice-private] .rpage-cmpanel__like,
+html[data-cx-spice-private] .rpage-cmpanel__follow,
+html[data-cx-spice-private] .mrec-vote {
+  display: none !important;
+}
+/* The app's Save (in Follow's place) and Continue (in Start reading's, once there's a chapter to go back to). */
+html[data-cx-spice-private] .mpage__cta.cx-has-continue > .mpage__read {
+  display: none !important;
+}
+.cx-spice-save {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 6px;
+}
+.cx-spice-save.is-on {
+  color: var(--accent) !important;
+}
+.cx-spice-continue {
+  display: flex !important;
+  width: 100%;
+  box-sizing: border-box;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Chapters read in spice mode. */
+.mchap-item.cx-spice-read .mchap-row__primary {
+  opacity: 0.5;
+}
+.cx-spice-note {
+  margin: 4px 0 12px;
+  font-size: 12px;
+  color: var(--text-3);
+}

@@ -21,6 +21,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.key
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 
@@ -77,25 +78,35 @@ private val BACK_EASING = CubicBezierEasing(0.1f, 0.1f, 0f, 1f)
 
 @Composable
 fun ComixiumApp(engine: WebEngine) {
+    /** More → Spice settings: kept across a spice restart (its settings reload spice pages). */
+    var spiceSettings by rememberSaveable { mutableStateOf(false) }
     Box(Modifier.fillMaxSize()) {
         // The pages that prepare chapter downloads and look chapters up (see PageCollector): drawn,
         // but under the app's screens.
-        engine.downloads.collectors.forEach { pc ->
-            AndroidView(
-                factory = { pc.host.also { (it.parent as? ViewGroup)?.removeView(it) } },
-                modifier = Modifier.fillMaxSize(),
-            )
+        // Spice mode's own while it's on (the other mode's downloads wait until it's back).
+        engine.activeDownloads.collectors.forEach { pc ->
+            key(pc) {
+                AndroidView(
+                    factory = { pc.host.also { (it.parent as? ViewGroup)?.removeView(it) } },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
         }
-        AppContent(engine)
+        // Each mode has its own pages and back history: turning spice mode on or off (or a spice
+        // setting its pages load with changing) starts the screens over.
+        key(engine.spice.on, engine.spice.generation) {
+            AppContent(engine, spiceSettings) { spiceSettings = it }
+        }
     }
 }
 
 @Composable
-private fun AppContent(engine: WebEngine) {
+private fun AppContent(engine: WebEngine, spiceSettings: Boolean, setSpiceSettings: (Boolean) -> Unit) {
     val c = LocalComixColors.current
     val context = LocalContext.current
     val updater = (context.applicationContext as? ComixiumApplication)?.updater
-    var selected by rememberSaveable { mutableStateOf(AppTab.HOME) }
+    val spice = engine.spice
+    var selected by rememberSaveable { mutableStateOf(if (spiceSettings) AppTab.MORE else AppTab.HOME) }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var morePageOpen by rememberSaveable { mutableStateOf(false) }
     /** The native Settings page, one level below More (a web page opened from More sits above both). */
@@ -113,13 +124,25 @@ private fun AppContent(engine: WebEngine) {
     var returnFrom by rememberSaveable { mutableStateOf<AppTab?>(null) }
     /** Tab to go back to once a login started from its "log in" prompt succeeds. */
     var returnAfterLogin by rememberSaveable { mutableStateOf<AppTab?>(null) }
-    val visited = rememberSaveable(saver = listSaver(), init = { mutableStateListOf(AppTab.HOME) })
+    val visited = rememberSaveable(saver = listSaver(), init = { mutableStateListOf(*listOfNotNull(AppTab.HOME, AppTab.MORE.takeIf { spiceSettings }).toTypedArray()) })
 
     fun webTab(t: AppTab): WebTab = engine.tab(t.name, t.startPath)
     val moreTab = engine.tab(MORE_PAGE, null)
     /** Downloaded chapters open here, from the phone even when online (see OfflineServer). */
     val downloadedTab = engine.tab(DOWNLOADED_PAGE, null, preferOffline = true)
     val inDownloaded = selected == AppTab.LIBRARY && libraryDownloaded
+    /**
+     * Spice mode, private: Library and History are the app's own lists (only on this phone); a title
+     * opens on a page of the tab's own, over the list.
+     */
+    val spiceLists = spice.on && spice.private
+    fun hasSpiceList(t: AppTab) = spiceLists && (t == AppTab.HISTORY || (t == AppTab.LIBRARY && !libraryDownloaded))
+    val inSpiceList = hasSpiceList(selected)
+    var spiceLibraryPage by rememberSaveable { mutableStateOf(false) }
+    var spiceHistoryPage by rememberSaveable { mutableStateOf(false) }
+    fun spicePageOpen(t: AppTab) = if (t == AppTab.LIBRARY) spiceLibraryPage else spiceHistoryPage
+    fun setSpicePage(t: AppTab, open: Boolean) { if (t == AppTab.LIBRARY) spiceLibraryPage = open else spiceHistoryPage = open }
+    fun spiceListTab(t: AppTab): WebTab = engine.tab("LIST_" + t.name, null)
     /**
      * Theme & content filter: the site's settings dialog, styled as a full page (comixium.css) and
      * shown on the More stack. Leaving the page closes the dialog, and the dialog closing leaves the page.
@@ -131,6 +154,7 @@ private fun AppContent(engine: WebEngine) {
     val current: WebTab? = when {
         selected == AppTab.MORE -> if (morePageOpen) moreTab else null
         inDownloaded -> if (downloadedPageOpen) downloadedTab else null
+        inSpiceList -> if (spicePageOpen(selected)) spiceListTab(selected) else null
         selected.needsLogin && auth == AuthState.LOGGED_OUT -> null
         else -> webTab(selected)
     }
@@ -193,7 +217,9 @@ private fun AppContent(engine: WebEngine) {
                     morePageOpen = false
                     settingsOpen = false
                     downloadsOpen = false
+                    setSpiceSettings(false)
                 }
+                hasSpiceList(t) -> setSpicePage(t, false)
                 t == AppTab.LIBRARY && libraryDownloaded -> {
                     downloadedPageOpen = false
                     downloadedSeries = null
@@ -226,6 +252,7 @@ private fun AppContent(engine: WebEngine) {
         siteSettingsPage = false
         morePageOpen = false
         settingsOpen = false
+        setSpiceSettings(false)
         downloadsOpen = true
         if (AppTab.MORE !in visited) visited += AppTab.MORE
         selected = AppTab.MORE
@@ -246,6 +273,20 @@ private fun AppContent(engine: WebEngine) {
         openDownloaded(series)
         downloadedTab.open(path)
         downloadedPageOpen = true
+    }
+
+    /** More → Spice settings; with the screen lock set, only after it while spice mode is off. */
+    fun openSpiceSettings() {
+        val s = engine.services
+        if (spice.lock && !spice.on && s != null && s.canUnlock) s.unlock("Open spice settings") { ok -> if (ok) setSpiceSettings(true) }
+        else setSpiceSettings(true)
+    }
+
+    /** A title from the spice Library or History, on that tab's own page. */
+    fun openFromSpiceList(path: String) {
+        val t = selected
+        spiceListTab(t).open(path)
+        setSpicePage(t, true)
     }
 
     fun openSiteSettings() {
@@ -280,6 +321,8 @@ private fun AppContent(engine: WebEngine) {
         if (current?.handleBack() == true) return true
         if (selected == AppTab.MORE && morePageOpen) { morePageOpen = false; return true }
         if (selected == AppTab.MORE && settingsOpen) { settingsOpen = false; return true }
+        if (selected == AppTab.MORE && spiceSettings) { setSpiceSettings(false); return true }
+        if (inSpiceList && spicePageOpen(selected)) { setSpicePage(selected, false); return true }
         if (selected == AppTab.MORE && downloadsOpen) { downloadsOpen = false; return true }
         if (inDownloaded && downloadedPageOpen) { downloadedPageOpen = false; return true }
         if (inDownloaded && downloadedSeries != null) { downloadedSeries = null; return true }
@@ -289,8 +332,9 @@ private fun AppContent(engine: WebEngine) {
     }
 
     val canHandleBack = searchOpen || current?.canGoBack == true || current?.dialogOpen == true ||
-        (selected == AppTab.MORE && (morePageOpen || settingsOpen || downloadsOpen)) ||
-        (inDownloaded && (downloadedPageOpen || downloadedSeries != null)) || selected != AppTab.HOME || returnTo != null
+        (selected == AppTab.MORE && (morePageOpen || settingsOpen || downloadsOpen || spiceSettings)) ||
+        (inDownloaded && (downloadedPageOpen || downloadedSeries != null)) || (inSpiceList && spicePageOpen(selected)) ||
+        selected != AppTab.HOME || returnTo != null
     // Predictive back (Android 14+): the page follows the finger 1:1 (shrinks a little and slides
     // toward the swipe), then settles on release (speed from settings) or springs back on cancel.
     // With the back animation off there's no preview: Back just changes the page on release.
@@ -316,10 +360,11 @@ private fun AppContent(engine: WebEngine) {
     val animatedBack = backAnim.value
 
     val downloadedTitle = remember(downloadedSeries) {
-        downloadedSeries?.let { runCatching { engine.downloads.store.seriesTitle(it) }.getOrNull() ?: it }
+        downloadedSeries?.let { runCatching { engine.activeDownloads.store.seriesTitle(it) }.getOrNull() ?: it }
     }
     /** The Library tab's sections (the site's library, or downloads) sit in the top bar at its top level. */
     val librarySections = selected == AppTab.LIBRARY && if (libraryDownloaded) downloadedSeries == null && !downloadedPageOpen
+    else if (inSpiceList) !spiceLibraryPage
     else current == null || current.isAtRoot
     val imeVisible = WindowInsets.isImeVisible
     Scaffold(
@@ -332,6 +377,7 @@ private fun AppContent(engine: WebEngine) {
                     siteSettingsPage && selected == AppTab.MORE && morePageOpen ->
                         moreTab.dialogSubpage.ifBlank { "Theme & content filter" }
                     selected == AppTab.MORE && settingsOpen && current == null -> "Settings"
+                    selected == AppTab.MORE && spiceSettings && current == null -> "Spice settings"
                     selected == AppTab.MORE && downloadsOpen && current == null -> "Downloads"
                     inDownloaded && current == null -> downloadedTitle ?: "Downloaded"
                     current == null -> selected.label
@@ -339,8 +385,9 @@ private fun AppContent(engine: WebEngine) {
                 }
                 ComixTopBar(
                     title = title,
-                    showBack = if (current == null) (selected == AppTab.MORE && (settingsOpen || downloadsOpen)) || (inDownloaded && downloadedSeries != null)
-                    else current.canGoBack || (selected == AppTab.MORE && morePageOpen) || (inDownloaded && downloadedPageOpen),
+                    showBack = if (current == null) (selected == AppTab.MORE && (settingsOpen || downloadsOpen || spiceSettings)) || (inDownloaded && downloadedSeries != null)
+                    else current.canGoBack || (selected == AppTab.MORE && morePageOpen) || (inDownloaded && downloadedPageOpen) ||
+                        (inSpiceList && spicePageOpen(selected)),
                     showBrand = selected == AppTab.HOME && current != null && atRoot,
                     auth = auth,
                     onBack = { back() },
@@ -358,6 +405,9 @@ private fun AppContent(engine: WebEngine) {
                         downloadedSeries = null
                         downloadedPageOpen = false
                     },
+                    spiceOn = spice.on,
+                    onSpiceToggle = if (spice.supported && spice.topBarIcon) ({ engine.requestSpice(!spice.on) }) else null,
+                    accountControls = !spiceLists,
                 )
             }
         },
@@ -386,9 +436,21 @@ private fun AppContent(engine: WebEngine) {
                     }
                 },
         ) {
-            visited.filter { it != AppTab.MORE }.forEach { t ->
+            // (Spice mode's private Library and History have no site page: their own lists instead.)
+            visited.filter { it != AppTab.MORE && !(spiceLists && (it == AppTab.LIBRARY || it == AppTab.HISTORY)) }.forEach { t ->
                 val visible = t == selected && current != null && current === webTab(t)
                 WebTabView(webTab(t), engine, Modifier.fillMaxSize().zIndex(if (visible) 1f else 0f), visible = visible, onDownloads = { openDownloaded() })
+            }
+            if (spiceLists) listOf(AppTab.LIBRARY, AppTab.HISTORY).forEach { t ->
+                val tab = spiceListTab(t)
+                if (tab.isCreated || spicePageOpen(t)) {
+                    val visible = selected == t && current === tab
+                    WebTabView(tab, engine, Modifier.fillMaxSize().zIndex(if (visible) 1f else 0f), visible = visible, onDownloads = { openDownloaded() })
+                }
+            }
+            if (inSpiceList && !spicePageOpen(selected)) Box(Modifier.fillMaxSize().zIndex(2f)) {
+                if (selected == AppTab.LIBRARY) SpiceLibraryScreen(spice, ::openFromSpiceList)
+                else SpiceHistoryScreen(spice, ::openFromSpiceList)
             }
             if (downloadedTab.isCreated || downloadedPageOpen) {
                 val visible = inDownloaded && downloadedPageOpen
@@ -396,7 +458,7 @@ private fun AppContent(engine: WebEngine) {
             }
             if (inDownloaded && !downloadedPageOpen) Box(Modifier.fillMaxSize().zIndex(2f)) {
                 DownloadedScreen(
-                    downloads = engine.downloads,
+                    downloads = engine.activeDownloads,
                     seriesSlug = downloadedSeries,
                     onSeries = { downloadedSeries = it },
                     onRead = { openFromDownloaded(it.path, it.seriesSlug) },
@@ -416,7 +478,9 @@ private fun AppContent(engine: WebEngine) {
             }
             if (selected == AppTab.MORE && !morePageOpen) Box(Modifier.fillMaxSize().zIndex(2f)) {
                 if (downloadsOpen) {
-                    DownloadsScreen(downloads = engine.downloads, onOpenDownloaded = { openDownloaded() })
+                    DownloadsScreen(downloads = engine.activeDownloads, onOpenDownloaded = { openDownloaded() })
+                } else if (spiceSettings) {
+                    SpiceSettingsScreen(spice, canLock = engine.services?.canUnlock == true)
                 } else if (settingsOpen) {
                     var cacheSize by remember { mutableStateOf<String?>(null) }
                     var clearing by remember { mutableStateOf(false) }
@@ -484,10 +548,13 @@ private fun AppContent(engine: WebEngine) {
                                 }
                             }
                         },
+                        spice = spice,
+                        onSpiceToggle = engine::requestSpice,
+                        onSpiceSettings = ::openSpiceSettings,
                     )
                 }
             }
-            if (selected.needsLogin && auth == AuthState.LOGGED_OUT && !inDownloaded) Box(Modifier.fillMaxSize().zIndex(2f)) {
+            if (selected.needsLogin && auth == AuthState.LOGGED_OUT && !inDownloaded && !inSpiceList) Box(Modifier.fillMaxSize().zIndex(2f)) {
                 val from = selected
                 LoginPrompt(
                     tab = from,
@@ -500,7 +567,7 @@ private fun AppContent(engine: WebEngine) {
 
     engine.downloadPrompt?.let { link ->
         DownloadPromptDialog(
-            engine.downloads, link,
+            engine.activeDownloads, link,
             onRead = { engine.downloadPrompt = null; openDownloaded(link.seriesSlug) },
             onOpenDownloads = { engine.downloadPrompt = null; openDownloads() },
             onDismiss = { engine.downloadPrompt = null },
@@ -512,7 +579,7 @@ private fun AppContent(engine: WebEngine) {
             offer,
             onStart = { groups, startNumber, limit ->
                 engine.seriesDownload = null
-                engine.downloads.startWalk(offer.slug, offer.title, offer.cover, groups, startNumber, limit)
+                engine.activeDownloads.startWalk(offer.slug, offer.title, offer.cover, groups, startNumber, limit)
                 Toast.makeText(context, "Downloading ${offer.title.ifBlank { "chapters" }}. Progress is in More → Downloads.", Toast.LENGTH_LONG).show()
             },
             onDismiss = { engine.seriesDownload = null },
