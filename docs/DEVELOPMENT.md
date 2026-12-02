@@ -352,7 +352,7 @@ Changelog style: short headed bullet lists, no first person.
 | `app/src/main/assets/adblock` | Ad and tracker host list |
 | `app/signing` | Release key certificate fingerprint; the key itself stays out of the repo |
 | `art/` | Logo source |
-| `docs/` | README images and this guide |
+| `docs/` | README images, the full feature list and this guide |
 | `scripts/` | Release notes extraction, site check |
 | `.github/workflows` | Build and release (`android.yml`), daily site check (`site-check.yml`) |
 | `third_party/` | Licences for bundled fonts, icons and the host list |

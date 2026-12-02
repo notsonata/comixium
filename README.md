@@ -25,78 +25,47 @@
 | :---: | :---: | :---: | :---: | :---: |
 | <img src="docs/images/screen-home.png" width="160" alt="Home tab"> | <img src="docs/images/screen-series.png" width="160" alt="Series page"> | <img src="docs/images/screen-reader.png" width="160" alt="Full screen reader"> | <img src="docs/images/screen-spice.png" width="160" alt="Spice settings"> | <img src="docs/images/screen-more.png" width="160" alt="More tab"> |
 
+## Features
+
+- **No ads.** The popunder, promo banners and known ad and tracker hosts are blocked, with nothing to set up.
+- **Feels like an app.** Bottom tabs that keep their place, a native top bar and search, Back that closes popups first, pull to refresh.
+- **A better reader.** Tap zones, volume keys, full screen, movable controls and a preferred scanlator per series.
+- **Downloads.** Read chapters offline, comments included.
+- **Notifications.** New chapters of the series you follow, and new versions of the app.
+- **Spice mode.** A private session for adult titles, kept apart from everything else.
+- **Still comix.** Every page is the site's own, in your site theme, with your comix account.
+
+The full list is in [docs/FEATURES.md](docs/FEATURES.md).
+
 ## Why Comixium
+
+### Instead of the comix PWA
+
+comix can be installed from the browser as a web app ([comix.ws/pwa](https://comix.ws/pwa)). That gives a home screen icon and a window without the address bar, but inside it's the same website:
+
+| | comix PWA | Comixium |
+| --- | --- | --- |
+| Ads | The site's ads and pop-ups, unless the browser blocks them | Blocked, along with known trackers |
+| Getting around | The site's menus; Back steps through browser history | Tabs that keep their place, Back that closes popups first, pull to refresh |
+| Reader | The site's reader | The site's reader plus tap zones, volume keys, full screen and movable controls |
+| Offline | Doesn't open without a connection | Downloaded chapters, comments included |
+| New chapters | No notifications | Phone notifications for the series you follow |
+| comix.ws down | Tied to the domain it was installed from | Switches to comix.to by itself |
+| Private reading | Not in the web app | Spice mode |
+| Runs on | Android, iPhone, computers | Android 8.0 and up |
+| Installing | From the browser, nothing else needed | An APK from GitHub; updates are offered in the app |
+
+The PWA is the better pick on an iPhone or a computer, or if you'd rather not install an app from outside the Play Store. Both use the same comix account, so follows and reading history carry over either way.
+
+### Instead of Mihon
 
 [Mihon](https://mihon.app) (and Tachiyomi before it) is a great reader for pulling manga from many sites into one library. Comixium does one thing: it's comix, as an app.
 
 - **Your comix account is your library.** Follows, reading history, collections and ratings are the ones on the site, so they match comix in your browser and on any other device. Mihon keeps its own library on the phone, separate from your comix account.
 - **All of comix, not just the chapters.** Comments, ratings, collections, groups, community pages, notifications and the site's AniList and MangaBaka sync all work, because they're the site's own pages.
 - **Nothing to install or wait on.** Mihon reads each site through an extension that pulls chapters out of its pages; when the site changes, the extension can stop working until someone updates it. Comixium shows comix's own pages, so new site features show up right away and reading keeps working. Only the app's own additions (tap zones, ad clean-up, layout fixes) can go stale, and a daily check flags that.
-- **The reader you already know**, with app extras on top: tap zones, volume keys, full screen, movable controls.
-- **No ads**, with nothing to set up.
 
 Pick Mihon instead if you want one library across many sites, or a library that doesn't need an account. Comixium reads from comix only, and needs a connection for everything except downloaded chapters.
-
-## Features
-
-**Feels like an app, not a website**
-
-- Bottom tabs for Home, Browse, Library, History and More, each remembering where you were
-- Native top bar, search with recent searches, and Back that goes where you expect (popups close first)
-- Pages switch at once to a skeleton while they load, and pages seen in the last few minutes open instantly, Back included
-- Pull to refresh, proper offline and site-down screens
-- Switches to comix.to automatically when comix.ws is down
-
-**Reads better**
-
-- Full screen chapters that keep the screen awake
-- Double tap to show the controls, tap the edges to turn pages or scroll, pinch to zoom
-- Tapping is fully adjustable: zones on the sides or top and bottom, three sizes, inverted, or off
-- Volume keys turn pages, normal or inverted
-- Reader controls can be moved, resized and trimmed: rail or bar; top or bottom; left, center or right; tick which buttons show
-- Every reader option in one settings sheet, opened from the gear while reading
-- Prefer a scanlator per series: Prev and Next open its version of each chapter, or the most liked one when it has none
-
-**No ads**
-
-- Removes the popunder that opens on the first tap, and the promo banners
-- Blocks known ad and tracker hosts
-- Other sites only open when a link to them is actually tapped
-
-**Looks like comix**
-
-- Every page is drawn by comix itself, so it looks and works like the site
-- App colours follow the theme picked in the site's settings
-- Mobile optimizations tidy up the spots where the site still acts like a desktop page
-
-**Downloads**
-
-- Download one chapter from the button beside it, or many from a series page's Download button: unread, all, or from a chapter; any number of them; from the scanlators you prefer, one version per chapter
-- Downloaded chapters open in the usual reader, comments included, with no connection; find them in Library → Downloaded
-- Optionally delete chapters once read, or only download on Wi-Fi
-- Downloading doesn't count as reading: reading progress and history on comix stay as they were
-
-**Notifications and updates**
-
-- New chapters of the series you follow show up as phone notifications (signed in), checked every few hours in the background
-- New versions of Comixium are offered in the app, with what's new; one tap downloads and installs them
-
-**Spice mode**
-
-- A private session for adult titles, turned on from More or a top bar button: its own pages, login, site settings and downloads, kept apart from the rest of the app
-- Content filter set to erotica and pornographic (or all ratings), with the site's dark colours and a rose, ruby, coral or magenta accent
-- Private by default: signed out of comix, with saved titles, history and the page you stopped on kept only on the phone (Library and History show them); export and import them as a file
-- Or use your comix account, or a separate account only for spice mode
-- Optional fingerprint, face or PIN before it turns on; screenshots blocked and the app hidden from recent apps while it's on (screenshots can be allowed); off at every launch unless remembered
-- Needs Android System WebView 123 or newer
-
-**Handy extras**
-
-- Share any series; tap a series cover to see it full size and zoom in; long-press an image to save or share it
-- Downloads and library backups work
-- comix links from other apps can open in Comixium (on Android 12 and up, turn on its links under App info → Open by default)
-- Hide the home page announcements and share bar
-- Show 2 to 5 titles per row in grids of titles (the home page, and grid view in Browse, your library and collections)
 
 ## Install
 
