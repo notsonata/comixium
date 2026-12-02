@@ -11,6 +11,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -60,7 +62,6 @@ fun ComixTopBar(
     onSearch: (() -> Unit)?,
     onLogin: () -> Unit,
     onNotifications: () -> Unit,
-    onProfile: () -> Unit,
     /** Shown on series pages. */
     onShare: (() -> Unit)? = null,
     /** Sections shown in place of the title (the Library tab: Library / Downloaded). */
@@ -133,16 +134,17 @@ fun ComixTopBar(
                 )
             }
         }
+        // The actions sit close together (compact 40dp buttons); the account is in More.
         Row(horizontalArrangement = Arrangement.spacedBy(0.dp), verticalAlignment = Alignment.CenterVertically) {
             if (spiceOn) SpiceTag(onSpiceToggle)
-            else if (onSpiceToggle != null) BarIcon(Lucide.Flame, "Turn on spice mode", onSpiceToggle)
-            if (onSearch != null) BarIcon(Lucide.Search, "Search", onSearch)
-            if (onShare != null) BarIcon(Lucide.Share, "Share", onShare)
-            if (!accountControls) Spacer(Modifier.width(4.dp))
+            else if (onSpiceToggle != null) ActionIcon(Lucide.Flame, "Turn on spice mode", onSpiceToggle)
+            if (onSearch != null) ActionIcon(Lucide.Search, "Search", onSearch)
+            if (onShare != null) ActionIcon(Lucide.Share, "Share", onShare)
+            if (!accountControls) Spacer(Modifier.width(8.dp))
             else when (auth) {
                 AuthState.LOGGED_IN -> {
-                    BarIcon(Lucide.Bell, "Notifications", onNotifications)
-                    BarIcon(Lucide.User, "Account settings", onProfile)
+                    ActionIcon(Lucide.Bell, "Notifications", onNotifications)
+                    Spacer(Modifier.width(8.dp))
                 }
                 else -> {
                     Spacer(Modifier.width(4.dp))
@@ -159,6 +161,22 @@ fun ComixTopBar(
                 }
             }
         }
+    }
+}
+
+/** An action on the right of the top bar: a 40dp button, so the actions sit close together. */
+@Composable
+private fun ActionIcon(icon: ImageVector, description: String, onClick: () -> Unit) {
+    val c = LocalComixColors.current
+    Box(
+        Modifier
+            .size(40.dp)
+            .clip(CircleShape)
+            .clickable(onClick = onClick)
+            .semantics { contentDescription = description; role = Role.Button },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, contentDescription = null, tint = c.text2, modifier = Modifier.size(20.dp))
     }
 }
 

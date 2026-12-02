@@ -80,7 +80,7 @@ fun SpiceTag(onClick: (() -> Unit)?) {
     val c = LocalComixColors.current
     Row(
         Modifier
-            .padding(horizontal = 4.dp)
+            .padding(horizontal = 2.dp)
             .clip(RoundedCornerShape(999.dp))
             .background(c.accent.copy(alpha = 0.16f))
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)

@@ -30,6 +30,11 @@ Title grids:
 
 - Titles per row, 2 to 5 (More → App settings → Look & feel), in every grid of titles: the home page's carousels and Latest Updates, and grid view in Browse, your library, groups and collections; smaller text and badges at 4 and 5
 
+Top bar:
+
+- Its buttons sit closer together, spice mode's included
+- The account icon is gone: the account is in More (Profile, Account settings)
+
 Site settings:
 
 - The content filter, content preferences, theme and home sections stay as set: a change made in More → Theme & content filter now reaches the pages already open in other tabs (they load again with it, out of sight), and those pages can no longer put their older settings back; in spice mode as well as normal mode

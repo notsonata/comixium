@@ -84,13 +84,13 @@ class ChromeScreenshotTest {
 
     @Test fun homeLoggedOut() = shot("home_logged_out") {
         Frame(ComixColors(), {
-            ComixTopBar("", showBack = false, showBrand = true, auth = AuthState.LOGGED_OUT, {}, {}, {}, {}, {})
+            ComixTopBar("", showBack = false, showBrand = true, auth = AuthState.LOGGED_OUT, {}, {}, {}, {})
         }, AppTab.HOME) {}
     }
 
     @Test fun homeLightTheme() = shot("home_light", light) {
         Frame(light, {
-            ComixTopBar("", showBack = false, showBrand = true, auth = AuthState.LOGGED_IN, {}, {}, {}, {}, {})
+            ComixTopBar("", showBack = false, showBrand = true, auth = AuthState.LOGGED_IN, {}, {}, {}, {})
         }, AppTab.HOME) {}
     }
 
@@ -115,13 +115,13 @@ class ChromeScreenshotTest {
 
     @Test fun titlePageLoggedIn() = shot("title_logged_in") {
         Frame(ComixColors(), {
-            ComixTopBar("Return of the Blossoming Blade", showBack = true, showBrand = false, auth = AuthState.LOGGED_IN, {}, {}, {}, {}, {}, onShare = {})
+            ComixTopBar("Return of the Blossoming Blade", showBack = true, showBrand = false, auth = AuthState.LOGGED_IN, {}, {}, {}, {}, onShare = {})
         }, AppTab.BROWSE) {}
     }
 
     @Test fun moreLoggedOut() = shot("more_logged_out") {
         Frame(ComixColors(), {
-            ComixTopBar("More", showBack = false, showBrand = false, auth = AuthState.LOGGED_OUT, {}, {}, {}, {}, {})
+            ComixTopBar("More", showBack = false, showBrand = false, auth = AuthState.LOGGED_OUT, {}, {}, {}, {})
         }, AppTab.MORE) {
             MoreScreen(AuthState.LOGGED_OUT, {}, {}, {}, {}, {}, {}, version = BuildConfig.VERSION_NAME.removeSuffix("-debug"))
         }
@@ -129,7 +129,7 @@ class ChromeScreenshotTest {
 
     @Test fun moreLoggedInLightTheme() = shot("more_logged_in_light", light) {
         Frame(light, {
-            ComixTopBar("More", showBack = false, showBrand = false, auth = AuthState.LOGGED_IN, {}, {}, {}, {}, {})
+            ComixTopBar("More", showBack = false, showBrand = false, auth = AuthState.LOGGED_IN, {}, {}, {}, {})
         }, AppTab.MORE) {
             MoreScreen(AuthState.LOGGED_IN, {}, {}, {}, {}, {}, {}, version = BuildConfig.VERSION_NAME.removeSuffix("-debug"))
         }
@@ -138,7 +138,7 @@ class ChromeScreenshotTest {
     @Test @Config(qualifiers = "w412dp-h3300dp-xhdpi")
     fun settings() = shot("settings") {
         Frame(ComixColors(), {
-            ComixTopBar("Settings", showBack = true, showBrand = false, auth = AuthState.LOGGED_IN, {}, {}, {}, {}, {})
+            ComixTopBar("Settings", showBack = true, showBrand = false, auth = AuthState.LOGGED_IN, {}, {}, {}, {})
         }, AppTab.MORE) {
             SettingsScreen(readerPrefs(), appPrefs(), "comix.ws", true, "48 MB", false, {}, {}, {}, {}, {})
         }
@@ -146,7 +146,7 @@ class ChromeScreenshotTest {
 
     @Test fun libraryLoggedOut() = shot("library_login_prompt") {
         Frame(ComixColors(), {
-            ComixTopBar("Library", showBack = false, showBrand = false, auth = AuthState.LOGGED_OUT, {}, {}, {}, {}, {})
+            ComixTopBar("Library", showBack = false, showBrand = false, auth = AuthState.LOGGED_OUT, {}, {}, {}, {})
         }, AppTab.LIBRARY) { LoginPrompt(AppTab.LIBRARY, {}, {}) }
     }
 
@@ -200,7 +200,7 @@ class ChromeScreenshotTest {
         val sm = spiceMode()
         shot("spice_settings", spiceColors) {
             Column(Modifier.fillMaxSize().background(spiceColors.bg)) {
-                ComixTopBar("Spice settings", showBack = true, showBrand = false, auth = AuthState.LOGGED_OUT, {}, {}, {}, {}, {}, spiceOn = true, accountControls = false)
+                ComixTopBar("Spice settings", showBack = true, showBrand = false, auth = AuthState.LOGGED_OUT, {}, {}, {}, {}, spiceOn = true, accountControls = false)
                 Box(Modifier.fillMaxWidth().weight(1f)) { SpiceSettingsScreen(sm, canLock = true) }
             }
         }
@@ -210,7 +210,7 @@ class ChromeScreenshotTest {
         val sm = spiceMode(withData = true)
         shot("spice_library", spiceColors) {
             Frame(spiceColors, {
-                ComixTopBar("Library", showBack = false, showBrand = false, auth = AuthState.LOGGED_OUT, {}, {}, {}, {}, {},
+                ComixTopBar("Library", showBack = false, showBrand = false, auth = AuthState.LOGGED_OUT, {}, {}, {}, {},
                     sections = listOf("Library", "Downloaded"), spiceOn = true, onSpiceToggle = {}, accountControls = false)
             }, AppTab.LIBRARY) { SpiceLibraryScreen(sm) {} }
         }
@@ -220,7 +220,7 @@ class ChromeScreenshotTest {
         val sm = spiceMode(withData = true)
         shot("spice_history", spiceColors) {
             Frame(spiceColors, {
-                ComixTopBar("History", showBack = false, showBrand = false, auth = AuthState.LOGGED_OUT, {}, {}, {}, {}, {},
+                ComixTopBar("History", showBack = false, showBrand = false, auth = AuthState.LOGGED_OUT, {}, {}, {}, {},
                     spiceOn = true, accountControls = false)
             }, AppTab.HISTORY) { SpiceHistoryScreen(sm) {} }
         }
@@ -230,10 +230,16 @@ class ChromeScreenshotTest {
         val sm = spiceMode()
         shot("more_spice_off") {
             Frame(ComixColors(), {
-                ComixTopBar("More", showBack = false, showBrand = false, auth = AuthState.LOGGED_IN, {}, {}, {}, {}, {}, onSpiceToggle = {})
+                ComixTopBar("More", showBack = false, showBrand = false, auth = AuthState.LOGGED_IN, {}, {}, {}, {}, onSpiceToggle = {})
             }, AppTab.MORE) {
                 MoreScreen(AuthState.LOGGED_IN, {}, {}, {}, {}, {}, {}, version = BuildConfig.VERSION_NAME.removeSuffix("-debug"), spice = sm)
             }
         }
+    }
+
+    @Test fun homeSpiceButton() = shot("home_spice_button") {
+        Frame(ComixColors(), {
+            ComixTopBar("", showBack = false, showBrand = true, auth = AuthState.LOGGED_IN, {}, {}, {}, {}, onSpiceToggle = {})
+        }, AppTab.HOME) {}
     }
 }
