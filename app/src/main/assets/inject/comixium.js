@@ -114,6 +114,46 @@
     mobile: true, announce: true, share: true,
     preferGroups: {} // "Prefer scanlator": series id -> group
   };
+  // Spice mode (a page in spice mode's own WebView profile, see SpiceMode.kt): its content filter
+  // and theme go into the site's own settings (settings_v2, this profile's only) before the site
+  // reads them. Each is written only when spice settings change, so changes made in the site's own
+  // Theme & content filter dialog stay until then. Turning the spice theme off puts the site's main
+  // theme back.
+  var SPICE = window.__cxSpice || null;
+  if (SPICE) {
+    try {
+      var sv = JSON.parse(localStorage.getItem('settings_v2') || 'null') || { state: {}, version: 4 };
+      sv.state = sv.state || {};
+      if (sv.version == null) sv.version = 4;
+      var ratingsKey = JSON.stringify(SPICE.ratings || []);
+      if (SPICE.ratings && SPICE.ratings.length && localStorage.getItem('comixium.spiceRatings') !== ratingsKey) {
+        sv.state.contentRatings = SPICE.ratings;
+        localStorage.setItem('comixium.spiceRatings', ratingsKey);
+      }
+      if (SPICE.theme) {
+        var themeKey = JSON.stringify(SPICE.theme);
+        if (localStorage.getItem('comixium.spiceTheme') !== themeKey) {
+          var ct = { bg: SPICE.theme.bg, text: SPICE.theme.text, accent: SPICE.theme.accent, surface: null, readerBg: null };
+          sv.state.theme = 'custom';
+          sv.state.themePreset = null;
+          sv.state.customTheme = ct;
+          sv.state.customThemeSeed = ct;
+          delete sv.state.customThemePalette; // the site works it out from customTheme
+          localStorage.setItem('comixium.spiceTheme', themeKey);
+        }
+      } else if (localStorage.getItem('comixium.spiceTheme')) {
+        sv.state.theme = 'main';
+        sv.state.themePreset = null;
+        sv.state.customTheme = null;
+        sv.state.customThemeSeed = null;
+        delete sv.state.customThemePalette;
+        localStorage.removeItem('comixium.spiceTheme');
+      }
+      localStorage.setItem('settings_v2', JSON.stringify(sv));
+      // "Your comix account": the site's record of the login, copied from the app's pages.
+      if (typeof SPICE.auth === 'string' && SPICE.auth.charAt(0) === '{') localStorage.setItem('auth', SPICE.auth);
+    } catch (e) { /* storage off */ }
+  }
   var DEFAULTS = { layout: 'rail', x: 'right', y: 'top', size: 'normal' };
   var PREFS_KEY = 'comixium.reader';
   try { var saved = JSON.parse(localStorage.getItem(PREFS_KEY) || 'null'); if (saved) setPrefsFrom(saved); } catch (e) { /* none */ }
@@ -154,6 +194,8 @@
     if (!root) return;
     setAttr(root, 'data-cx-mobile', prefs.mobile ? '' : null);
     setAttr(root, 'data-cx-hide', prefs.controlsHide ? prefs.controlsHide.split(',').join(' ') : null);
+    setAttr(root, 'data-cx-spice', SPICE ? '' : null);
+    setAttr(root, 'data-cx-spice-private', SPICE && SPICE.private ? '' : null);
     setAttr(root, 'data-cx-no-announce', prefs.announce ? null : '');
     setAttr(root, 'data-cx-no-share', prefs.share ? null : '');
     setAttr(root, 'data-cx-page', pageKey());
@@ -892,6 +934,139 @@
     for (var j = 0; j < shares.length; j++) checkShareBar(shares[j]);
   }
 
+  // --- Spice mode, private: the app keeps reading and saved titles itself ----------------------
+  // Signed out of comix, so its account controls go (Follow, collections, rating, bookmarks,
+  // posting and voting on comments: read-only). The app's Save takes Follow's place, a Continue
+  // button picks up where the last chapter was left, chapters read are marked, and the reader
+  // reports the page reached (the app keeps it on the phone only).
+  var spiceState = null; // { series, saved, read: [chapter ids], last: { path, label, page, pages } }
+  var BOOKMARK_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 3.5h12v17l-6-4-6 4z" ' +
+    'fill="FILL" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>';
+  function spiceOn() { return !!(SPICE && SPICE.private); }
+  function seriesInfoHere() {
+    try {
+      var data = JSON.parse(document.getElementById('initial-data').textContent);
+      var q = data && data.queries;
+      for (var key in q) {
+        if (q[key] && q[key].title && q[key].poster) {
+          var p = q[key].poster;
+          return { title: q[key].title, cover: new URL(p.large || p.medium || p.small || '', location.href).href };
+        }
+      }
+    } catch (e) { /* not there */ }
+    var t = (document.title || '').split(' · ');
+    return { title: t.length > 1 ? t[0] : '', cover: '' };
+  }
+  function spiceHere() {
+    var id = seriesId();
+    return spiceState && id && spiceState.series === id ? spiceState : null;
+  }
+  function spiceSaveButton() {
+    var aux = document.querySelector('.mpage__cta-aux');
+    if (!aux) return;
+    var b = aux.querySelector(':scope > .cx-spice-save');
+    if (!b) {
+      b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'btn cx-spice-save';
+      b.addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        var st = spiceHere(), saved = !(st && st.saved), info = seriesInfoHere();
+        if (st) st.saved = saved;
+        post({ t: 'spiceSave', path: location.pathname, title: info.title, cover: info.cover, saved: saved });
+        spicePage();
+      });
+      aux.insertBefore(b, aux.firstChild);
+    }
+    var on = !!(spiceHere() && spiceHere().saved);
+    var html = BOOKMARK_SVG.replace('FILL', on ? 'currentColor' : 'none') + '<span>' + (on ? 'Saved' : 'Save') + '</span>';
+    if (b.getAttribute('data-on') !== String(on)) { b.innerHTML = html; b.setAttribute('data-on', String(on)); }
+    b.classList.toggle('is-on', on);
+    setAttr(b, 'aria-pressed', on ? 'true' : 'false');
+  }
+  function spiceContinue() {
+    var cta = document.querySelector('.mpage__cta');
+    if (!cta) return;
+    var st = spiceHere(), last = st && st.last;
+    var a = cta.querySelector(':scope > .cx-spice-continue');
+    cta.classList.toggle('cx-has-continue', !!last);
+    if (!last) { if (a) a.remove(); return; }
+    if (!a) {
+      a = document.createElement('a');
+      a.className = 'btn btn--primary cx-spice-continue';
+      cta.insertBefore(a, cta.firstChild);
+    }
+    setAttr(a, 'href', last.path);
+    var text = 'Continue ' + last.label + (last.page > 1 ? ' · p. ' + last.page : '');
+    if (a.textContent !== text) a.textContent = text;
+  }
+  function spiceReadMarks() {
+    var st = spiceHere();
+    var read = st && st.read ? st.read : [];
+    var rows = document.querySelectorAll('.mchap-item');
+    for (var i = 0; i < rows.length; i++) {
+      var link = rows[i].querySelector('a.mchap-row__primary[href*="-chapter-"]');
+      var id = link ? chapterIdOf(link.getAttribute('href')) : '';
+      rows[i].classList.toggle('cx-spice-read', !!id && read.indexOf(id) >= 0);
+    }
+  }
+  function spiceCommentsNote() {
+    var eds = document.querySelectorAll('.cm-editor');
+    for (var i = 0; i < eds.length; i++) {
+      var prev = eds[i].previousElementSibling;
+      if (prev && prev.classList.contains('cx-spice-note')) continue;
+      var n = document.createElement('p');
+      n.className = 'cx-spice-note';
+      n.textContent = 'Private reading: comments are read-only.';
+      eds[i].parentNode.insertBefore(n, eds[i]);
+    }
+  }
+  // The page reached in a chapter: the reader's progress bar knows it (one segment per page).
+  var spiceSent = '', spiceSentAt = 0, spiceTimer = 0;
+  function readerPlace() {
+    var segs = document.querySelectorAll('.rpage-progress__seg');
+    var total = segs.length, at = -1, i;
+    for (i = 0; i < segs.length; i++) if (segs[i].classList.contains('is-active')) at = i;
+    if (total === 0 || at < 0) {
+      var pages = document.querySelectorAll('.rpage-page');
+      var pg = pageAtCenter();
+      total = Math.max(total, pages.length);
+      at = pg ? [].indexOf.call(pages, pg) : -1;
+    }
+    return total > 0 && at >= 0 ? { page: at + 1, pages: total } : null;
+  }
+  function spiceRecord(now) {
+    if (!spiceOn() || !isReader() || !readerPath()) return;
+    var place = readerPlace();
+    if (!place) return;
+    var key = readerPath() + '|' + place.page;
+    if (key === spiceSent) return;
+    var wait = 2000 - (Date.now() - spiceSentAt);
+    if (!now && wait > 0) {
+      if (!spiceTimer) spiceTimer = setTimeout(function () { spiceTimer = 0; spiceRecord(true); }, wait);
+      return;
+    }
+    spiceSent = key;
+    spiceSentAt = Date.now();
+    var info = seriesInfoHere(), t = (document.title || '').split(' · ');
+    post({
+      t: 'spiceRead', path: readerPath(), title: info.title, cover: info.cover,
+      label: t.length > 1 ? t[t.length - 1] : '', page: place.page, pages: place.pages
+    });
+  }
+  window.addEventListener('pagehide', function () { spiceRecord(true); });
+  document.addEventListener('visibilitychange', function () { if (document.hidden) spiceRecord(true); });
+  window.addEventListener('scroll', function () { if (spiceOn()) spiceRecord(false); }, { passive: true });
+  function spicePage() {
+    if (!spiceOn()) return;
+    spiceSaveButton();
+    spiceContinue();
+    spiceReadMarks();
+    spiceCommentsNote();
+    spiceRecord(false);
+  }
+
   // --- Downloads: a button on each chapter row of a series page, and one in the reader ----------
   // The app owns the downloads; it sends each chapter's state with setDownloads (id -> state).
   var dlStates = {};
@@ -1129,6 +1304,7 @@
     seriesDownload();
     watchReadEnd();
     preferScanlator();
+    spicePage();
     var s = snapshot();
     var key = JSON.stringify(s);
     if (key !== last) { last = key; post(s); }
@@ -1464,6 +1640,11 @@
     setOffline: function (on) {
       appOffline = !!on;
       applyOffline();
+      return true;
+    },
+    setSpice: function (st) {
+      spiceState = st || null;
+      spicePage();
       return true;
     },
     setChapterChoice: function (c) {

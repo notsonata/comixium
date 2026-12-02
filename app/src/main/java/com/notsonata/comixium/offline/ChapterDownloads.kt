@@ -1,7 +1,7 @@
 package com.notsonata.comixium.offline
 
 import android.app.Application
-import android.webkit.CookieManager
+import com.notsonata.comixium.web.cookieManagerFor
 import android.webkit.WebSettings
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -46,6 +46,10 @@ class ChapterDownloads(
     adBlocker: AdBlocker,
     val prefs: DownloadPrefs,
     private val net: Connectivity,
+    /** Where the chapters are kept (spice mode keeps its own). */
+    root: File = File(app.filesDir, "downloads"),
+    /** The WebView profile the hidden pages use (spice mode's), or null for the app's own. */
+    private val profile: String? = null,
 ) {
 
     /** What to download, with the labels the page could see. */
@@ -80,7 +84,7 @@ class ChapterDownloads(
             internal set
     }
 
-    val store = DownloadStore(File(app.filesDir, "downloads"))
+    val store = DownloadStore(root)
 
     /** Serves downloaded chapters to the app's WebViews. */
     val server = OfflineServer()
@@ -88,10 +92,10 @@ class ChapterDownloads(
     private val collectScript = app.assets.open("inject/collect.js").bufferedReader().use { it.readText() }
 
     /** Prepares chapters. */
-    val collector = PageCollector(app, adBlocker, collectScript)
+    val collector = PageCollector(app, adBlocker, collectScript, profile)
 
     /** Looks chapters up for series downloads, so finding them doesn't wait on preparing others. */
-    val finder = PageCollector(app, adBlocker, collectScript)
+    val finder = PageCollector(app, adBlocker, collectScript, profile)
 
     /** Both hidden pages: the UI keeps them drawn, under its screens. */
     val collectors: List<PageCollector> get() = listOf(collector, finder)
@@ -450,8 +454,8 @@ class ChapterDownloads(
         val seriesTitle = pages.seriesTitle.ifBlank { titleSeries }.ifBlank { r.seriesTitle }.ifBlank { link.seriesSlug }
         val label = titleLabel.ifBlank { r.label }.ifBlank { "Ch.${link.number}" }
         val coverUrl = pages.coverUrl.ifBlank { r.coverUrl }
-        // The cover is on comix itself, behind its Cloudflare check: send the app's cookies.
-        val coverCookies = coverUrl.takeIf { Site.isSiteUrl(it) }?.let { runCatching { CookieManager.getInstance().getCookie(it) }.getOrNull() }
+        // The cover is on comix itself, behind its Cloudflare check: send the profile's cookies.
+        val coverCookies = coverUrl.takeIf { Site.isSiteUrl(it) }?.let { runCatching { cookieManagerFor(profile).getCookie(it) }.getOrNull() }
         val rec = pages.recording
         withContext(Dispatchers.IO) {
             if (store.seriesTitle(link.seriesSlug).isNullOrBlank()) store.writeSeries(link.seriesSlug, seriesTitle)

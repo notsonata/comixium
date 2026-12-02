@@ -16,7 +16,8 @@ import org.json.JSONObject
  * the session, so changing the preferred group or reopening a chapter needs no new look-up.
  */
 class ChapterChoices(
-    private val finder: PageCollector,
+    /** The hidden page to look up in (spice mode uses its own profile's). */
+    private val finder: () -> PageCollector,
     private val online: () -> Boolean,
     private val domain: () -> String,
 ) {
@@ -45,14 +46,15 @@ class ChapterChoices(
         if (numbers.isEmpty() || !online() || !looking.add(link.path)) return
         scope.launch {
             try {
-                val r = finder.collect(Site.url(domain(), link.seriesPath), PageCollector.Job("versions", numbers = numbers))
+                val pc = finder()
+                val r = pc.collect(Site.url(domain(), link.seriesPath), PageCollector.Job("versions", numbers = numbers))
                 if (r is PageCollector.Result.Rows && r.rows.isNotEmpty()) {
                     found[link.path] = r.rows.map { ChapterChoice.Row(it.path, it.number, it.group, it.likes) }
                     onFound?.invoke(link.path)
                 }
             } finally {
                 looking.remove(link.path)
-                finder.releaseWhenIdle(IDLE_RELEASE_MS)
+                finder().releaseWhenIdle(IDLE_RELEASE_MS)
             }
         }
     }

@@ -55,7 +55,7 @@ page.on('response', r => {
 page.on('pageerror', e => { if (/comixium/i.test(e.stack || '')) errors.push(e.message); });
 const lastState = () => page.evaluate(() => [...window.__msgs].reverse().find(m => m.t === 'state') || null);
 
-const challenged = () => page.evaluate(() =>
+const challenged = (p = page) => p.evaluate(() =>
   /__cf_chl/.test(location.href) ||
   /just a moment|attention required|verify(ing)? you are human|checking your browser/i
     .test(document.title + ' ' + ((document.body && document.body.innerText) || '').slice(0, 400)) ||
@@ -69,12 +69,12 @@ const challenged = () => page.evaluate(() =>
  */
 const started = Date.now();
 const BUDGET_MS = 9 * 60 * 1000;
-async function open(path) {
+async function open(path, p = page) {
   for (let attempt = 0; attempt < 2 && Date.now() - started < BUDGET_MS; attempt++) {
-    await page.goto(BASE + path, { waitUntil: 'domcontentloaded', timeout: 30000 }).catch(() => {});
-    for (let i = 0; i < 15 && await challenged(); i++) await wait(1000); // challenges usually clear in a few seconds
-    if (!(await challenged())) {
-      await page.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {});
+    await p.goto(BASE + path, { waitUntil: 'domcontentloaded', timeout: 30000 }).catch(() => {});
+    for (let i = 0; i < 15 && await challenged(p); i++) await wait(1000); // challenges usually clear in a few seconds
+    if (!(await challenged(p))) {
+      await p.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {});
       await wait(1500);
       blockedSection = false;
       return true;
@@ -406,6 +406,55 @@ try {
   check('`/browse?q=` searches', await page.evaluate(() => [...document.querySelectorAll('input')].some(i => /solo/i.test(i.value))), '', 'native search');
   await open('/user?tab=titles');
   check('Logged out `/user` redirects home', /\/home\/?$|\/$/.test(new URL(page.url()).pathname), page.url(), 'Library/History log-in prompt');
+
+  // --- Spice mode -------------------------------------------------------------------------------
+  // Spice pages run in their own WebView profile, started with a config (SpiceMode.startConfig):
+  // here a context of their own, signed out (private reading).
+  section = 'Spice mode';
+  {
+    const spiceCfg = { ratings: ['erotica', 'pornographic'], theme: { bg: '#22282a', text: '#c8d4d8', accent: '#f2627b' }, private: true, auth: null };
+    const xc = await browser.newContext({ userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36', viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true });
+    await xc.route(/\/hi\//, r => r.abort());
+    await xc.addInitScript({ content: 'window.__msgs=[];window.ComixiumNative={postMessage:function(s){window.__msgs.push(JSON.parse(s));}};window.__cxSpice=' + JSON.stringify(spiceCfg) + ';' + pageScript });
+    const xp = await xc.newPage();
+    const ratings = new Set();
+    xp.on('request', q => { const u = decodeURIComponent(q.url()); if (/content_rating/.test(u)) ratings.add((u.match(/content_rating\[\]=[a-z]+/g) || []).map(x => x.split('=')[1]).sort().join(',')); });
+    await open('/', xp);
+    const accent = await xp.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim().toLowerCase());
+    check('Spice theme applied through the site settings (`settings_v2` custom theme)', accent === '#f2627b', accent, 'spice theme');
+    checkData('Spice content filter sent with listings (`content_rating[]`)', ratings.size > 0 && [...ratings].every(r => r === 'erotica,pornographic'), [...ratings].join(' | '), 'spice content filter');
+    const href = await until(() => xp.evaluate(() => (document.querySelector('a[href^="/title/"]:not([href*="-chapter-"])') || {}).getAttribute?.('href')), 10000)
+      || '/title/9nej6-return-of-the-blossoming-blade';
+    await open(href, xp);
+    check('Save replaces Follow (`.mpage__cta-aux` gets `.cx-spice-save`, `.mpage__follow` hidden)',
+      await until(() => xp.$('.mpage__cta-aux .cx-spice-save')) && await xp.evaluate(() => { const f = document.querySelector('.mpage__follow'); return !!f && getComputedStyle(f).display === 'none'; }),
+      '', 'spice library (private reading)');
+    check('Collect, Rate and chapter bookmarks hidden (`.mpage__collect`, `.mpage__rate`, `.mchap-bookmark`)', await xp.evaluate(() =>
+      ['.mpage__collect', '.mpage__rate', '.mchap-bookmark'].every(q => [...document.querySelectorAll(q)].every(e => getComputedStyle(e).display === 'none'))), '', 'private reading');
+    await xp.evaluate(() => document.querySelector('.cx-spice-save')?.click()); await wait(300);
+    const saved = await xp.evaluate(() => window.__msgs.find(m => m.t === 'spiceSave'));
+    check('Save tells the app the title, cover and series', saved && saved.saved && saved.title && /^https:\/\//.test(saved.cover) && /^\/title\//.test(saved.path), saved ? JSON.stringify(saved).slice(0, 160) : 'no message', 'spice library');
+    const chapter = await xp.evaluate(() => (document.querySelector('a[href*="-chapter-"]') || {}).getAttribute?.('href'));
+    if (chapter) {
+      await xp.evaluate(c => window.__comixium.setSpice({ series: location.pathname.split('/')[2].split('-')[0], saved: true, read: [], last: { path: c + '#page=3', label: 'Ch.1', page: 3, pages: 20 } }), chapter);
+      check('Continue replaces Start reading (`.mpage__cta > .mpage__read`)', await until(() => xp.evaluate(() => {
+        const c = document.querySelector('.mpage__cta .cx-spice-continue'), r = document.querySelector('.mpage__read');
+        return !!c && /Continue/.test(c.textContent) && (!r || getComputedStyle(r).display === 'none');
+      }), 4000), '', 'resume at the last page');
+      await open(chapter, xp);
+      await xp.mouse.move(200, 400);
+      for (let i = 0; i < 6; i++) { await xp.mouse.wheel(0, 2500); await wait(600); }
+      await wait(2200);
+      const reads = await xp.evaluate(() => window.__msgs.filter(m => m.t === 'spiceRead'));
+      const last = reads[reads.length - 1];
+      check('Reading is recorded (page reached, from `.rpage-progress__seg.is-active`)', last && last.page > 1 && last.pages > 1 && last.path === new URL(BASE + chapter).pathname,
+        last ? `page ${last.page} of ${last.pages}, ${reads.length} messages` : 'none', 'spice history and resume');
+      const ctrls = await xp.evaluate(() => ['.rpage-chap-ending__like', '.rpage-cmpanel__like', '.rpage-cmpanel__follow'].filter(q => document.querySelector(q)).length);
+      check('Reader Like and Follow hidden', await xp.evaluate(() => ['.rpage-chap-ending__like', '.rpage-cmpanel__like', '.rpage-cmpanel__follow']
+        .every(q => [...document.querySelectorAll(q)].every(e => getComputedStyle(e).display === 'none'))), `${ctrls} of 3 present`, 'private reading');
+    }
+    await xc.close();
+  }
 
   // --- New-chapter notifications ----------------------------------------------------------------
   // The background check loads /privacy with alerts.js and reads the header bell (signed in only).

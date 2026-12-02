@@ -33,6 +33,12 @@ import com.notsonata.comixium.web.AuthState
 import android.Manifest
 import android.os.Build
 import androidx.core.content.edit
+import android.app.KeyguardManager
+import android.hardware.biometrics.BiometricManager
+import android.hardware.biometrics.BiometricPrompt
+import android.os.CancellationSignal
+import android.view.WindowManager
+import androidx.compose.runtime.DisposableEffect
 
 class MainActivity : ComponentActivity(), ActivityServices {
 
@@ -66,6 +72,44 @@ class MainActivity : ComponentActivity(), ActivityServices {
         imageMenu = imageUrl to pageTitle
     }
 
+    override val canUnlock: Boolean
+        get() = getSystemService(KeyguardManager::class.java)?.isDeviceSecure == true
+
+    private var unlockCallback: ((Boolean) -> Unit)? = null
+    /** Android 8 and 9: the screen lock's own screen (BiometricPrompt can't fall back to the PIN there). */
+    private val unlockLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+        unlockCallback?.invoke(res.resultCode == RESULT_OK)
+        unlockCallback = null
+    }
+
+    override fun unlock(reason: String, onResult: (Boolean) -> Unit) {
+        if (!canUnlock) { onResult(true); return }
+        val title = getString(R.string.app_name)
+        if (Build.VERSION.SDK_INT >= 29) {
+            val builder = BiometricPrompt.Builder(this).setTitle(title).setSubtitle(reason)
+            if (Build.VERSION.SDK_INT >= 30) {
+                builder.setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL)
+            } else {
+                @Suppress("DEPRECATION") builder.setDeviceCredentialAllowed(true)
+            }
+            var answered = false
+            val answer = { ok: Boolean -> if (!answered) { answered = true; onResult(ok) } }
+            runCatching {
+                builder.build().authenticate(CancellationSignal(), mainExecutor, object : BiometricPrompt.AuthenticationCallback() {
+                    override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) = answer(true)
+                    override fun onAuthenticationError(errorCode: Int, errString: CharSequence) = answer(false)
+                })
+            }.onFailure { answer(false) }
+        } else {
+            @Suppress("DEPRECATION")
+            val intent = getSystemService(KeyguardManager::class.java)?.createConfirmDeviceCredentialIntent(title, reason)
+            if (intent == null) { onResult(true); return }
+            unlockCallback?.invoke(false)
+            unlockCallback = onResult
+            runCatching { unlockLauncher.launch(intent) }.onFailure { unlockCallback = null; onResult(false) }
+        }
+    }
+
     private fun handleIntent(intent: Intent?) {
         if (intent?.getBooleanExtra(Notify.EXTRA_SHOW_UPDATE, false) == true) updater.prompt = true
         val url = intent?.takeIf { it.action == Intent.ACTION_VIEW }?.dataString ?: return
@@ -82,11 +126,18 @@ class MainActivity : ComponentActivity(), ActivityServices {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         engine.services = this
-        engine.downloads.collectors.forEach { it.retarget(this) }
+        engine.allDownloads.forEach { d -> d.collectors.forEach { it.retarget(this) } }
         // Also after a restore: a crash while another app was in front brings the app back that way.
         crashReport = CrashLog.pending(this)
         if (savedInstanceState == null) handleIntent(intent)
         setContent {
+            // Spice mode with "Hide from recent apps": a blank preview there, and no screenshots.
+            val secure = engine.spice.on && engine.spice.hideRecents
+            DisposableEffect(secure) {
+                if (secure) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                onDispose { }
+            }
             val colors = engine.colors
             LaunchedEffect(colors.isLight) {
                 val style = if (colors.isLight) {
@@ -102,7 +153,7 @@ class MainActivity : ComponentActivity(), ActivityServices {
             }
             // New-chapter notifications need Android's permission (13 and later). Once signed in, the
             // app explains what they're for; Android's prompt only follows if the user agrees.
-            val auth = engine.auth
+            val auth = engine.mainAuth
             var explainNotifications by remember { mutableStateOf(false) }
             val prefs = remember { getSharedPreferences("comixium", MODE_PRIVATE) }
             LaunchedEffect(auth) {
@@ -163,6 +214,9 @@ class MainActivity : ComponentActivity(), ActivityServices {
 
     override fun onResume() {
         super.onResume()
+        // Spice mode, when it's remembered as on (once per launch of the app; before the first
+        // frame, so the app's own pages don't load first, unless the screen lock is asked).
+        engine.resumeSpice()
         engine.createdTabs.forEach { it.onResume() }
     }
 
@@ -174,18 +228,18 @@ class MainActivity : ComponentActivity(), ActivityServices {
 
     override fun onStart() {
         super.onStart()
-        engine.downloads.setForeground(true)
+        engine.setForeground(true)
     }
 
     override fun onStop() {
-        engine.downloads.setForeground(false)
+        engine.setForeground(false)
         super.onStop()
     }
 
     override fun onDestroy() {
         if (engine.services === this) {
             engine.services = null
-            engine.downloads.collectors.forEach { it.retarget(null) }
+            engine.allDownloads.forEach { d -> d.collectors.forEach { it.retarget(null) } }
         }
         fileCallback?.onReceiveValue(null)
         fileCallback = null

@@ -2,6 +2,25 @@
 
 Each section becomes the notes of the GitHub release for that version.
 
+## 2.0.0
+
+Spice mode:
+
+- A private session for adult titles: More → Spice mode, or a top bar button (Spice settings → Top bar button); a "Spice" tag shows in the top bar while it's on
+- Runs in its own WebView profile: its own pages, login, cookies, site settings and back history, kept apart from the app's; turning it on or off starts the pages over
+- Content filter set to erotica and pornographic (or every rating), and a theme with the site's dark colours and a rose, ruby, coral or magenta accent (or the site's own theme); the site's Theme & content filter can still change both
+- Private by default: signed out of comix; Save takes Follow's place, and saved titles, the last chapter and page read, and chapters read to the end stay on the phone
+- Library and History show the saved titles and spice reading history (covers kept on the phone); series pages mark the chapters read and offer Continue at the page you stopped on
+- Comments are read-only, and Follow, Rate, likes and bookmarks are hidden while private
+- Export and import the private library, history and progress as a file (merged on import); Clear spice data deletes them and signs spice mode out
+- Or use your comix account (copied in when spice mode turns on), or a separate account logged in only in spice mode, each with a warning first
+- Optional screen lock (fingerprint, face, PIN or pattern) before spice mode turns on or its settings open
+- Hidden from recent apps, with screenshots blocked, while it's on (can be turned off)
+- Off at every launch, unless Remember spice mode is on
+- Downloads made in spice mode are kept and listed apart, only in spice mode
+- No notifications for spice titles
+- Needs Android System WebView 123 or newer; More says so on older phones
+
 ## 1.10.0
 
 Reader:

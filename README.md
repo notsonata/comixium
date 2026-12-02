@@ -80,6 +80,14 @@ Pick Mihon instead if you want one library across many sites, or a library that 
 - New chapters of the series you follow show up as phone notifications (signed in), checked every few hours in the background
 - New versions of Comixium are offered in the app, with what's new; one tap downloads and installs them
 
+**Spice mode**
+
+- A private session for adult titles, turned on from More (or a top bar button): its own pages, site settings and downloads, with the content filter set to erotica and pornographic and a rosy theme
+- Private by default: signed out of comix, with saved titles, history and the page you stopped on kept only on the phone (Library and History show them); export and import them as a file
+- Or use your comix account, or a separate account only for spice mode
+- Optional fingerprint or PIN before it turns on, hidden from recent apps while on, off at every launch unless remembered
+- Needs Android System WebView 123 or newer
+
 **Handy extras**
 
 - Share any series; long-press an image to save or share it
@@ -121,6 +129,12 @@ Google blocks its sign-in inside apps that display web pages, so the button is h
 <summary><b>How do downloads work?</b></summary>
 <br>
 Tap the download button next to a chapter, or a series page's Download button to pick many (unread, all, or from a chapter; how many; which scanlators). The app opens each chapter out of sight and saves what the site's reader needs: the page, the chapter data, the comments if wanted, and the images. Keep Comixium open while chapters are prepared (a few seconds each); the images keep downloading in the background. Downloaded chapters are in Library → Downloaded and open in the usual reader, with or without a connection; offline, the reader's chapter list is empty, but Prev and Next move between downloaded chapters. They're stored inside the app, so uninstalling removes them. More → Downloads shows what's downloading and has the settings. Opening a chapter to download it doesn't mark it read on comix.
+</details>
+
+<details>
+<summary><b>What is spice mode?</b></summary>
+<br>
+A separate session for adult titles: More → Spice mode. It runs in its own WebView profile, so its login, cookies, site settings, history and downloads are kept apart from the app's, and nothing from it shows outside spice mode. By default it's signed out of comix: Save (in place of Follow) and the chapters you read are kept on the phone only, in Library and History, and comments are read-only. Spice settings can switch it to your comix account (what you read then goes to that account, on every device) or to a separate account. It can ask for the phone's screen lock before turning on, and hides the app from recent apps while on. Back up the private library and history with Export in Spice settings.
 </details>
 
 <details>
