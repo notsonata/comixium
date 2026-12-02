@@ -15,8 +15,11 @@ class AppPrefs(private val prefs: SharedPreferences) {
         private set
     var homeShareBar by mutableStateOf(prefs.getBoolean(KEY_SHARE, true))
         private set
-    /** Titles per row in the home page's carousels and Latest Updates grid (the site shows 2 on phones). */
-    var homeColumns by mutableStateOf(prefs.getInt(KEY_HOME_COLUMNS, 2).coerceIn(HOME_COLUMNS))
+    /**
+     * Titles per row in the site's title grids (the site shows 2 on phones): the home page's carousels
+     * and Latest Updates, and grid view in Browse, the library, groups and collections.
+     */
+    var gridColumns by mutableStateOf(prefs.getInt(KEY_GRID_COLUMNS, 2).coerceIn(GRID_COLUMNS))
         private set
 
     /** The predictive-back preview (page shrinks and follows the swipe). App-only, not sent to pages. */
@@ -36,10 +39,10 @@ class AppPrefs(private val prefs: SharedPreferences) {
         prefs.edit { putBoolean(KEY_ANNOUNCE, on) }
     }
     fun updateHomeShareBar(on: Boolean) { homeShareBar = on; prefs.edit { putBoolean(KEY_SHARE, on) } }
-    fun updateHomeColumns(n: Int) {
-        if (n !in HOME_COLUMNS) return
-        homeColumns = n
-        prefs.edit { putInt(KEY_HOME_COLUMNS, n) }
+    fun updateGridColumns(n: Int) {
+        if (n !in GRID_COLUMNS) return
+        gridColumns = n
+        prefs.edit { putInt(KEY_GRID_COLUMNS, n) }
     }
     fun updateBackAnimation(on: Boolean) { backAnimation = on; prefs.edit { putBoolean(KEY_BACK_ANIM, on) } }
     fun updateBackSpeed(v: String) {
@@ -54,17 +57,18 @@ class AppPrefs(private val prefs: SharedPreferences) {
     fun pageScriptFields(): String {
         val clear = clearDismissed
         clearDismissed = false
-        return "mobile:$mobileOptimizations,announce:$homeAnnouncements,share:$homeShareBar,homeCols:'$homeColumns'" + if (clear) ",clearDismissed:true" else ""
+        return "mobile:$mobileOptimizations,announce:$homeAnnouncements,share:$homeShareBar,gridCols:'$gridColumns'" + if (clear) ",clearDismissed:true" else ""
     }
 
     companion object {
         val BACK_SPEEDS = listOf("fast", "normal", "slow")
-        val HOME_COLUMNS = 2..5
+        val GRID_COLUMNS = 2..5
         private const val KEY_BACK_ANIM = "back_animation"
         private const val KEY_BACK_SPEED = "back_speed"
         private const val KEY_MOBILE = "mobile_optimizations"
         private const val KEY_ANNOUNCE = "home_announcements"
         private const val KEY_SHARE = "home_share_bar"
-        private const val KEY_HOME_COLUMNS = "home_columns"
+        /** Named for the home page, where the setting started (2.0.0-beta.2); kept so the choice stays. */
+        private const val KEY_GRID_COLUMNS = "home_columns"
     }
 }

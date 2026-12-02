@@ -36,6 +36,9 @@ import com.notsonata.comixium.web.AppPrefs
 import com.notsonata.comixium.web.ReaderPrefs
 import com.notsonata.comixium.web.RecentSearches
 import com.notsonata.comixium.web.WebError
+import com.notsonata.comixium.spice.SpiceData
+import com.notsonata.comixium.spice.SpiceMode
+import com.notsonata.comixium.spice.SpiceStore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -132,11 +135,12 @@ class ChromeScreenshotTest {
         }
     }
 
-    @Test fun settings() = shot("settings") {
+    @Test @Config(qualifiers = "w412dp-h3300dp-xhdpi")
+    fun settings() = shot("settings") {
         Frame(ComixColors(), {
             ComixTopBar("Settings", showBack = true, showBrand = false, auth = AuthState.LOGGED_IN, {}, {}, {}, {}, {})
         }, AppTab.MORE) {
-            SettingsScreen(readerPrefs(), appPrefs(), "comix.ws", true, 37, "48 MB", false, {}, {}, {}, {}, {})
+            SettingsScreen(readerPrefs(), appPrefs(), "comix.ws", true, "48 MB", false, {}, {}, {}, {}, {})
         }
     }
 
@@ -165,5 +169,71 @@ class ChromeScreenshotTest {
 
     @Test fun siteDown() = shot("error_site_down") {
         ErrorPane(WebError("https://comix.ws/", 522, "Origin timed out", isHttp = true), online = true, onRetry = {}, otherDomain = "comix.to", onTryDomain = {})
+    }
+
+    // --- Spice mode -------------------------------------------------------------------------------
+    private val spiceColors = ComixColors().withSiteTheme(mapOf("accent" to "#f2627b", "accentInk" to "#240f12"), isLight = false)
+
+    /** Spice mode with some private reading kept (written to its store before it loads). */
+    private fun spiceMode(withData: Boolean = false): SpiceMode {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val store = SpiceStore(java.io.File(ctx.filesDir, "spice"))
+        store.clear()
+        if (withData) {
+            val slug = "9nej6-return-of-the-blossoming-blade"
+            val now = System.currentTimeMillis()
+            store.write(
+                SpiceData()
+                    .save(SpiceData.Saved("abcde-the-other-title", "The Other Title", "", now - 3 * 86_400_000L))
+                    .save(SpiceData.Saved(slug, "Return of the Blossoming Blade", "", now - 86_400_000L))
+                    .record(SpiceData.Read(slug, "Return of the Blossoming Blade", "", "/title/$slug/11578620-chapter-185", "Ch.185", 5, 40, System.currentTimeMillis() - 3_600_000))
+                    .record(SpiceData.Read("fghij-a-third-one", "A Third One With a Rather Long Title That Wraps", "", "/title/fghij-a-third-one/123-chapter-12", "Ch.12", 1, 0, System.currentTimeMillis() - 86_400_000)),
+            )
+        }
+        val sm = SpiceMode(ctx, ctx.getSharedPreferences("spice-test", Context.MODE_PRIVATE))
+        compose.waitForIdle()
+        return sm
+    }
+
+    @Test @Config(qualifiers = "w412dp-h2100dp-xhdpi")
+    fun spiceSettings() {
+        val sm = spiceMode()
+        shot("spice_settings", spiceColors) {
+            Column(Modifier.fillMaxSize().background(spiceColors.bg)) {
+                ComixTopBar("Spice settings", showBack = true, showBrand = false, auth = AuthState.LOGGED_OUT, {}, {}, {}, {}, {}, spiceOn = true, accountControls = false)
+                Box(Modifier.fillMaxWidth().weight(1f)) { SpiceSettingsScreen(sm, canLock = true) }
+            }
+        }
+    }
+
+    @Test fun spiceLibrary() {
+        val sm = spiceMode(withData = true)
+        shot("spice_library", spiceColors) {
+            Frame(spiceColors, {
+                ComixTopBar("Library", showBack = false, showBrand = false, auth = AuthState.LOGGED_OUT, {}, {}, {}, {}, {},
+                    sections = listOf("Library", "Downloaded"), spiceOn = true, onSpiceToggle = {}, accountControls = false)
+            }, AppTab.LIBRARY) { SpiceLibraryScreen(sm) {} }
+        }
+    }
+
+    @Test fun spiceHistory() {
+        val sm = spiceMode(withData = true)
+        shot("spice_history", spiceColors) {
+            Frame(spiceColors, {
+                ComixTopBar("History", showBack = false, showBrand = false, auth = AuthState.LOGGED_OUT, {}, {}, {}, {}, {},
+                    spiceOn = true, accountControls = false)
+            }, AppTab.HISTORY) { SpiceHistoryScreen(sm) {} }
+        }
+    }
+
+    @Test fun moreWithSpice() {
+        val sm = spiceMode()
+        shot("more_spice_off") {
+            Frame(ComixColors(), {
+                ComixTopBar("More", showBack = false, showBrand = false, auth = AuthState.LOGGED_IN, {}, {}, {}, {}, {}, onSpiceToggle = {})
+            }, AppTab.MORE) {
+                MoreScreen(AuthState.LOGGED_IN, {}, {}, {}, {}, {}, {}, version = BuildConfig.VERSION_NAME.removeSuffix("-debug"), spice = sm)
+            }
+        }
     }
 }

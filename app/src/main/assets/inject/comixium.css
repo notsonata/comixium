@@ -897,13 +897,22 @@ html[data-cx-spice-private] .mrec-vote {
 html[data-cx-spice-private] .mpage__cta.cx-has-continue > .mpage__read {
   display: none !important;
 }
+/* Save looks like the site's Follow: a soft button (surface-2, muted text) filling the row, and
+   once saved the same light accent tint as a followed title (`.mpage__follow-btn.is-on`), with the
+   accent lightened a quarter toward white for the text so every spice accent reads at 4.5:1 or more. */
 .cx-spice-save {
   display: inline-flex !important;
   align-items: center;
+  justify-content: center;
   gap: 6px;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 38px;
 }
 .cx-spice-save.is-on {
-  color: var(--accent) !important;
+  background: rgb(var(--accent-rgb) / .12) !important;
+  color: color-mix(in srgb, var(--accent) 75%, #fff) !important;
+  box-shadow: inset 0 0 0 1px rgb(var(--accent-rgb) / .25);
 }
 .cx-spice-continue {
   display: flex !important;
@@ -926,35 +935,36 @@ html[data-cx-spice-private] .mpage__cta.cx-has-continue > .mpage__read {
   color: var(--text-3);
 }
 
-/* Home page: titles per row (App settings → Home page), 3 to 5 instead of the site's 2 on phones.
-   The carousels' slides (Swiper, sized by CSS) and the Latest Updates grid. */
-html[data-cx-home-cols="3"] { --cx-home-cols: 3; --cx-home-gap: 12px; }
-html[data-cx-home-cols="4"] { --cx-home-cols: 4; --cx-home-gap: 10px; }
-html[data-cx-home-cols="5"] { --cx-home-cols: 5; --cx-home-gap: 8px; }
-html[data-cx-home-cols][data-cx-page="home"] .rail-swiper:not(.hcoll-swiper) .swiper-slide {
-  width: calc((100% - (var(--cx-home-cols) - 1) * var(--cx-home-gap)) / var(--cx-home-cols)) !important;
-  margin-right: var(--cx-home-gap) !important;
+/* Titles per row (App settings → Look & feel), 3 to 5 instead of the site's 2 on phones, in every
+   title grid: the carousels' slides (Swiper, sized by CSS; not the collections rail), the home
+   page's Latest Updates, and grid view (Browse, the library, groups, collections). */
+html[data-cx-grid-cols="3"] { --cx-grid-cols: 3; --cx-grid-gap: 12px; }
+html[data-cx-grid-cols="4"] { --cx-grid-cols: 4; --cx-grid-gap: 10px; }
+html[data-cx-grid-cols="5"] { --cx-grid-cols: 5; --cx-grid-gap: 8px; }
+html[data-cx-grid-cols] .rail-swiper:not(.hcoll-swiper) .swiper-slide {
+  width: calc((100% - (var(--cx-grid-cols) - 1) * var(--cx-grid-gap)) / var(--cx-grid-cols)) !important;
+  margin-right: var(--cx-grid-gap) !important;
 }
-html[data-cx-home-cols][data-cx-page="home"] .grid-updates {
-  grid-template-columns: repeat(var(--cx-home-cols), minmax(0, 1fr)) !important;
-  column-gap: var(--cx-home-gap) !important;
+html[data-cx-grid-cols] :is(.grid-updates, .list-grid--cards) {
+  grid-template-columns: repeat(var(--cx-grid-cols), minmax(0, 1fr)) !important;
+  column-gap: var(--cx-grid-gap) !important;
 }
 /* At 4 and 5 per row the cards are 70 to 90px wide: smaller text, the chapter and time wrap
    instead of running into the next card, and the rank badge and + button shrink. */
-html:is([data-cx-home-cols="4"], [data-cx-home-cols="5"])[data-cx-page="home"] :is(.rail-swiper, .grid-updates) .card {
+html:is([data-cx-grid-cols="4"], [data-cx-grid-cols="5"]) :is(.rail-swiper, .grid-updates, .list-grid--cards) .card {
   gap: 6px;
 }
-html:is([data-cx-home-cols="4"], [data-cx-home-cols="5"])[data-cx-page="home"] :is(.rail-swiper, .grid-updates) .card__meta {
+html:is([data-cx-grid-cols="4"], [data-cx-grid-cols="5"]) :is(.rail-swiper, .grid-updates, .list-grid--cards) .card__meta {
   flex-wrap: wrap; justify-content: center; gap: 0 6px; padding: 0; overflow: hidden; font-size: 11px;
 }
-html:is([data-cx-home-cols="4"], [data-cx-home-cols="5"])[data-cx-page="home"] :is(.rail-swiper, .grid-updates) .card__title {
+html:is([data-cx-grid-cols="4"], [data-cx-grid-cols="5"]) :is(.rail-swiper, .grid-updates, .list-grid--cards) .card__title {
   font-size: 12.5px; margin-top: 2px; overflow-wrap: break-word; hyphens: auto;
 }
-html[data-cx-home-cols="5"][data-cx-page="home"] :is(.rail-swiper, .grid-updates) .card__title { font-size: 11.5px; }
-html[data-cx-home-cols="5"][data-cx-page="home"] :is(.rail-swiper, .grid-updates) .card__meta { font-size: 10px; }
-html:is([data-cx-home-cols="4"], [data-cx-home-cols="5"])[data-cx-page="home"] .rail-swiper .card__rank {
+html[data-cx-grid-cols="5"] :is(.rail-swiper, .grid-updates, .list-grid--cards) .card__title { font-size: 11.5px; }
+html[data-cx-grid-cols="5"] :is(.rail-swiper, .grid-updates, .list-grid--cards) .card__meta { font-size: 10px; }
+html:is([data-cx-grid-cols="4"], [data-cx-grid-cols="5"]) .rail-swiper .card__rank {
   transform: scale(.8); transform-origin: top left;
 }
-html:is([data-cx-home-cols="4"], [data-cx-home-cols="5"])[data-cx-page="home"] :is(.rail-swiper, .grid-updates) .card__menu {
+html:is([data-cx-grid-cols="4"], [data-cx-grid-cols="5"]) :is(.rail-swiper, .grid-updates, .list-grid--cards) .card__menu {
   top: 4px; right: 4px; transform: scale(.8); transform-origin: top right;
 }

@@ -14,6 +14,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.notsonata.comixium.ui.theme.LocalComixColors
+import com.notsonata.comixium.ui.theme.Poppins
 import com.notsonata.comixium.alerts.ChapterAlerts
 import com.notsonata.comixium.alerts.Notify
 import com.notsonata.comixium.ui.icons.Lucide
@@ -40,13 +48,9 @@ fun NotificationSettings(alerts: ChapterAlerts, onChanged: () -> Unit) {
         NotificationExplainer(alerts.intervalHours, onAllow = { explain = false; allow() }, onNotNow = { explain = false })
     }
     Section("NOTIFICATIONS") {
-        val last = alerts.lastChecked.takeIf { it > 0 }?.let {
-            " Last check " + DateUtils.getRelativeTimeSpanString(it, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS) + ": " + alerts.lastResult.lowercase()
-        }.orEmpty()
         ToggleRow(
             Lucide.Bell, "New chapters",
-            subtitle = if (alerts.enabled) "Series you follow on comix, signed in. Checked every ${alerts.intervalHours} h on a connection.$last"
-            else "Off",
+            subtitle = "New chapters of the series you follow on comix (signed in)",
             checked = alerts.enabled,
             onChange = {
                 alerts.updateEnabled(it)
@@ -58,6 +62,14 @@ fun NotificationSettings(alerts: ChapterAlerts, onChanged: () -> Unit) {
             "Check every", "Each check opens one small page of the site, without images",
             ChapterAlerts.INTERVALS.map { it.toString() to "$it h" }, alerts.intervalHours.toString(), enabled = alerts.enabled,
         ) { alerts.updateInterval(it.toInt()); onChanged() }
+        // How the last check went (a status line, not part of the switch).
+        alerts.lastChecked.takeIf { alerts.enabled && it > 0 }?.let {
+            Text(
+                "Last check " + DateUtils.getRelativeTimeSpanString(it, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS) + ": " + alerts.lastResult.lowercase(),
+                style = TextStyle(fontFamily = Poppins, fontSize = 12.sp), color = LocalComixColors.current.text3,
+                modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 10.dp),
+            )
+        }
         if (alerts.enabled && !allowed) {
             LinkRow(Lucide.Bell, "Allow notifications", subtitle = "Android has Comixium's notifications turned off", accent = true, chevron = false) { allow() }
         }
@@ -76,8 +88,7 @@ fun UpdateSettings(updater: Updater, onChanged: () -> Unit) {
         )
         ToggleRow(
             Lucide.Upload, "Pre-releases",
-            subtitle = if (updater.includePre) "Builds not tested on a phone yet are offered too, and fixes to them"
-            else "Off: only tested versions are offered",
+            subtitle = "Also offer betas: builds not tested on a phone yet",
             checked = updater.includePre, onChange = updater::updateIncludePre,
         )
         val r = updater.available

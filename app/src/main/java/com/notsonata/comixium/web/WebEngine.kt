@@ -199,10 +199,6 @@ class WebEngine(private val app: Application) {
     /** Signed in the last time a page said (kept, so the background check can skip signed-out phones). */
     val lastSignedIn: Boolean get() = prefs.getBoolean(KEY_SIGNED_IN, true)
 
-    /** Requests cancelled by the ad blocker plus popunders removed, for the settings screen. */
-    var blockedCount by mutableIntStateOf(0)
-        private set
-
     val recentSearches = RecentSearches(prefs)
     val reader = ReaderPrefs(prefs)
     val appPrefs = AppPrefs(prefs)
@@ -395,9 +391,6 @@ class WebEngine(private val app: Application) {
         Site.DOMAINS.firstOrNull { host == it || host?.endsWith(".$it") == true }?.let { failedDomains -= it }
     }
 
-    internal fun noteBlocked() {
-        blockedCount++
-    }
 
     fun onPageState(tab: WebTab, state: PageState) {
         if (tab.spice) {

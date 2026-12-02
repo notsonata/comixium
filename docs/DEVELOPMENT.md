@@ -148,7 +148,7 @@ part; set from the reader settings' Chapters section):
 
 ### Spice mode
 
-A private reading session (`spice/`). `SpiceMode` holds its settings and state; while it's
+A private session for adult titles (`spice/`). `SpiceMode` holds its settings and state; while it's
 on, `WebEngine.tab` hands out spice mode's own tabs (keys prefixed `spice:`) in the WebView profile
 `spice` (androidx.webkit `ProfileStore`, Android System WebView 123+, `MULTI_PROFILE`): their own
 cookies, storage, cache and site settings. `WebTab` sets the profile before the WebView's first use.
@@ -218,12 +218,12 @@ usually keeps them out of it).
   the full-size address (the largest `srcset` entry, else the address without its `@280` size). The
   app shows it in `ImageViewer`, drawn in the activity's own window rather than a dialog, so spice
   mode's `FLAG_SECURE` covers it; it's fetched with the page profile's cookies.
-- Titles per row (2 to 5): `html[data-cx-home-cols]`, on the home page only (`data-cx-page="home"`).
-  The carousels are Swiper rails with `slidesPerView: 'auto'`, sized by the slides' CSS width
-  (`.rail-swiper .swiper-slide`, 2 per view under 500px); the stylesheet overrides that width and
-  `.grid-updates`' columns, and the page script calls `swiper.update()` on each rail when the value
-  or the page changes, so the rails measure their slides again. The collections rail
-  (`.hcoll-swiper`) keeps its own size.
+- Titles per row (2 to 5): `html[data-cx-grid-cols]`, on every page. The carousels are Swiper rails
+  with `slidesPerView: 'auto'`, sized by the slides' CSS width (`.rail-swiper .swiper-slide`, 2 per
+  view under 500px); the stylesheet overrides that width, and the columns of the home page's
+  `.grid-updates` and of grid view (`.list-grid--cards`: Browse, the library, groups, collections).
+  The page script calls `swiper.update()` on each rail when the value or the page changes, so the
+  rails measure their slides again. The collections rail (`.hcoll-swiper`) keeps its own size.
 - In the account pages' menu (`.umenu__item`), Followed Titles and Read History send `appTab`: the
   app opens its Library or History tab instead, and Back from its top level returns to the account
   page.

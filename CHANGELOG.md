@@ -6,10 +6,10 @@ Each section becomes the notes of the GitHub release for that version.
 
 Spice mode:
 
-- A private reading session: More → Spice mode, or a top bar button (Spice settings → Top bar button); a "Spice" tag shows in the top bar while it's on
+- A private session for adult titles: More → Spice mode, or a top bar button (Spice settings → Top bar button); a "Spice" tag shows in the top bar while it's on
 - Runs in its own WebView profile: its own pages, login, cookies, site settings and back history, kept apart from the app's; turning it on or off starts the pages over
-- Its own content filter ("Spicy only", the default, or all ratings), and a theme with the site's dark colours and a rose, ruby, coral or magenta accent (or the site's own theme); the site's Theme & content filter can still change both
-- Private by default: signed out of comix; Save takes Follow's place, and saved titles, the last chapter and page read, and chapters read to the end stay on the phone
+- Content filter set to erotica and pornographic ("Adult only", the default, or all ratings), and a theme with the site's dark colours and a rose, ruby, coral or magenta accent (or the site's own theme); the site's Theme & content filter can still change both
+- Private by default: signed out of comix; Save takes Follow's place (styled like it: tinted with the accent once saved, readable with every accent), and saved titles, the last chapter and page read, and chapters read to the end stay on the phone
 - Library and History show the saved titles and spice reading history (covers kept on the phone); series pages mark the chapters read and offer Continue at the page you stopped on
 - Comments are read-only, and Follow, Rate, likes and bookmarks are hidden while private
 - Export and import the private library, history and progress as a file (merged on import); Clear spice data deletes them and signs spice mode out
@@ -26,9 +26,15 @@ Series page:
 - Tap the cover to see it full size: pinch or double tap to zoom, drag to look around, tap to hide the bars; Save and Share are at the bottom
 - The covers in "View all covers" open the same way, with their volume shown
 
-Home page:
+Title grids:
 
-- Titles per row, 2 to 5 (More → App settings → Home page): the home page's carousels and Latest Updates show more titles across, with smaller text and badges at 4 and 5
+- Titles per row, 2 to 5 (More → App settings → Look & feel), in every grid of titles: the home page's carousels and Latest Updates, and grid view in Browse, your library, groups and collections; smaller text and badges at 4 and 5
+
+Settings:
+
+- Switches keep one description whatever their state, instead of a different one when on and off
+- Block ads no longer shows how many requests it blocked
+- New chapters shows how the last check went on a line of its own, under Check every
 
 ## 1.10.0
 
