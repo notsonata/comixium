@@ -154,6 +154,26 @@ try {
   await page.evaluate(() => window.__comixium.closeDialog());
   checkData('Back from Content preferences returns to the main settings', sub && await until(() => page.$('.settings-dialog .settings-advanced-row')), '', 'Back inside Theme & content filter');
   await page.evaluate(() => window.__comixium.closeDialog()); await wait(500);
+  {
+    // The site's settings (settings_v2) are read once per page and the app keeps several pages open:
+    // a change made in one has to reach the others (the page script reloads an out-of-sight page
+    // whose settings changed elsewhere, and keeps a page from writing its outdated copy back).
+    const other = await ctx.newPage();
+    await other.addInitScript({ content: 'Object.defineProperty(document, "hidden", { get: () => true });' });
+    await other.goto(BASE + '/', { waitUntil: 'domcontentloaded', timeout: 30000 }).catch(() => {}); await wait(2500);
+    let reloaded = 0; other.on('load', () => reloaded++);
+    const ratings = p => p.evaluate(() => { try { return JSON.parse(localStorage.getItem('settings_v2')).state.contentRatings.slice().sort().join(','); } catch (e) { return ''; } });
+    const before = await ratings(page);
+    await page.evaluate(() => { const o = document.querySelector('.settings-dialog'); if (!o) document.querySelector('.topnav .settings button')?.click(); }); await wait(800);
+    const toggled = await page.evaluate(() => { const s = document.querySelector('.settings-dialog .ui-switch'); if (!s) return false; s.click(); return true; }); await wait(3500);
+    const after = await ratings(page);
+    const seen = await ratings(other).catch(() => '');
+    checkData('A content filter change reaches the other open pages (`settings_v2`, storage event)', toggled && after !== before && reloaded >= 1 && seen === after,
+      JSON.stringify({ before, after, otherReloaded: reloaded, other: seen }), 'content filter remembered across tabs');
+    await page.evaluate(() => document.querySelector('.settings-dialog .ui-switch')?.click()); await wait(500); // back as it was
+    await page.evaluate(() => window.__comixium.closeDialog()); await wait(500);
+    await other.close();
+  }
 
   // --- Series page ----------------------------------------------------------------------------
   section = 'Series page';

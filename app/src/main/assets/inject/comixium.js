@@ -115,6 +115,60 @@
     gridCols: '2', // titles per row in the site's title grids (carousels, Latest Updates, grid view)
     preferGroups: {} // "Prefer scanlator": series id -> group
   };
+  // --- The site's settings, kept the same in every open page ----------------------------------
+  // The site keeps its settings (content filter, content preferences, theme, home sections) in
+  // localStorage (settings_v2), read once when a page loads. The app keeps several pages open at
+  // once (each tab), so a change made in one (More → Theme & content filter) left the others on the
+  // old filter, and the next time one of them saved its settings it put the old filter back. Now a
+  // page whose settings were changed elsewhere (the storage event, fired in the other pages) stops
+  // writing its outdated copy and loads again with the new one: at once while out of sight, else as
+  // soon as it is.
+  var SETTINGS_KEY = 'settings_v2';
+  // Fields that don't change what a page shows: worked out from others, or remembered in passing.
+  var SETTINGS_IGNORED = ['customThemePalette', 'legacyHomeVisibilityImported', 'commentSort'];
+  var settingsSeen = null;  // the settings this page runs with (as written by it, or read at load)
+  var settingsStale = false;
+  function canon(v) {
+    if (Array.isArray(v)) return '[' + v.map(canon).join(',') + ']';
+    if (v && typeof v === 'object') return '{' + Object.keys(v).sort().map(function (k) { return JSON.stringify(k) + ':' + canon(v[k]); }).join(',') + '}';
+    return JSON.stringify(v === undefined ? null : v);
+  }
+  function settingsKey(raw) {
+    try {
+      var st = (JSON.parse(raw || 'null') || {}).state || {}, o = {};
+      for (var k in st) if (SETTINGS_IGNORED.indexOf(k) < 0) o[k] = st[k];
+      return canon(o);
+    } catch (e) { return ''; }
+  }
+  function isLocalStorage(store) {
+    try { return store === window.localStorage; } catch (e) { return false; }
+  }
+  try {
+    var storageSet = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key === SETTINGS_KEY && isLocalStorage(this)) {
+        if (settingsStale) return; // an outdated copy: the page is about to load the new one
+        settingsSeen = settingsKey(String(value));
+      }
+      return storageSet.apply(this, arguments);
+    };
+  } catch (e) { /* no Storage */ }
+  function reloadForSettings() {
+    if (!settingsStale || !document.hidden) return;
+    settingsStale = false; // the reload reads them fresh
+    location.reload();
+  }
+  window.addEventListener('storage', function (e) {
+    if (e.key !== SETTINGS_KEY && e.key !== null) return;
+    if (!isLocalStorage(e.storageArea)) return;
+    var now = settingsKey(e.newValue);
+    if (settingsSeen === null || now === settingsSeen) return;
+    settingsSeen = now;
+    settingsStale = true;
+    reloadForSettings();
+  });
+  document.addEventListener('visibilitychange', reloadForSettings);
+
   // Spice mode (a page in spice mode's own WebView profile, see SpiceMode.kt): its content filter
   // and theme go into the site's own settings (settings_v2, this profile's only) before the site
   // reads them. Each is written only when spice settings change, so changes made in the site's own
@@ -155,6 +209,7 @@
       if (typeof SPICE.auth === 'string' && SPICE.auth.charAt(0) === '{') localStorage.setItem('auth', SPICE.auth);
     } catch (e) { /* storage off */ }
   }
+  try { if (settingsSeen === null) settingsSeen = settingsKey(localStorage.getItem(SETTINGS_KEY)); } catch (e) { /* storage off */ }
   var DEFAULTS = { layout: 'rail', x: 'right', y: 'top', size: 'normal' };
   var PREFS_KEY = 'comixium.reader';
   try { var saved = JSON.parse(localStorage.getItem(PREFS_KEY) || 'null'); if (saved) setPrefsFrom(saved); } catch (e) { /* none */ }
