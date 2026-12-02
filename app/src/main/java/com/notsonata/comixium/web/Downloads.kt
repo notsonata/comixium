@@ -68,15 +68,18 @@ object Downloads {
         saved?.let { toast(context, it) }
     }
 
-    /** Fetches an image the page shows, with the headers the CDN expects. Call off the main thread. */
-    fun fetch(url: String, userAgent: String?): Pair<ByteArray, String> {
+    /**
+     * Fetches an image the page shows, with the headers the CDN expects. Call off the main thread.
+     * [cookies] are the page profile's for the image's address (the app's own by default).
+     */
+    fun fetch(url: String, userAgent: String?, cookies: String? = CookieManager.getInstance().getCookie(url)): Pair<ByteArray, String> {
         val conn = URL(url).openConnection() as HttpURLConnection
         try {
             conn.connectTimeout = 15_000
             conn.readTimeout = 30_000
             conn.setRequestProperty("Referer", "https://${Site.DOMAINS[0]}/")
             userAgent?.let { conn.setRequestProperty("User-Agent", it) }
-            CookieManager.getInstance().getCookie(url)?.let { conn.setRequestProperty("Cookie", it) }
+            cookies?.let { conn.setRequestProperty("Cookie", it) }
             if (conn.responseCode !in 200..299) error("HTTP ${conn.responseCode}")
             val mime = conn.contentType?.substringBefore(';')?.trim()?.takeIf { it.startsWith("image/") } ?: "image/jpeg"
             return conn.inputStream.use { it.readBytes() } to mime

@@ -12,6 +12,12 @@ interface ActivityServices {
     /** The user long-pressed an image on a page. */
     fun onImageLongPress(imageUrl: String, pageTitle: String)
 
+    /**
+     * A series cover was tapped: show it full size. [caption] names which cover ("Vol. 2 · KO"), if
+     * known; [profile] is the WebView profile of the page (spice mode's), for its cookies.
+     */
+    fun onImageView(imageUrl: String, title: String, caption: String, profile: String?)
+
     /** Whether the phone has a screen lock (PIN, pattern, password) that [unlock] can ask for. */
     val canUnlock: Boolean
 

@@ -213,6 +213,11 @@ usually keeps them out of it).
   dismissed one never shows when the site redraws the page on Back. With announcements or the home
   page's share bar (`.main-col > .share-block.social-share`; series pages have their own) turned off, `<html>` carries `data-cx-no-announce` /
   `data-cx-no-share` from the first frame.
+- Series covers: a tap on the poster (`.mpage__poster .poster`) or on a cover's View button in
+  "View all covers" (`.mcview__zoom`, in place of the site's `.mcover-lightbox`) sends `image` with
+  the full-size address (the largest `srcset` entry, else the address without its `@280` size). The
+  app shows it in `ImageViewer`, drawn in the activity's own window rather than a dialog, so spice
+  mode's `FLAG_SECURE` covers it; it's fetched with the page profile's cookies.
 - Titles per row (2 to 5): `html[data-cx-home-cols]`, on the home page only (`data-cx-page="home"`).
   The carousels are Swiper rails with `slidesPerView: 'auto'`, sized by the slides' CSS width
   (`.rail-swiper .swiper-slide`, 2 per view under 500px); the stylesheet overrides that width and
