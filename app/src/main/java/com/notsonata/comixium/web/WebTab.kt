@@ -343,6 +343,12 @@ class WebTab(
             onSpiceMessage(o)
             return
         }
+        if (PageState.type(json) == "image") {
+            val o = runCatching { org.json.JSONObject(json) }.getOrNull() ?: return
+            val src = o.optString("src").takeIf { Site.schemeOf(it) == "https" } ?: return
+            engine.services?.onImageView(src, o.optString("title").take(200), o.optString("caption").take(100), profile)
+            return
+        }
         if (PageState.type(json) == "appTab") {
             val o = runCatching { org.json.JSONObject(json) }.getOrNull() ?: return
             o.optString("tab").takeIf { it == "library" || it == "history" }?.let { engine.tabRequest = it }

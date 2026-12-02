@@ -964,6 +964,33 @@
   var BOOKMARK_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 3.5h12v17l-6-4-6 4z" ' +
     'fill="FILL" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>';
   function spiceOn() { return !!(SPICE && SPICE.private); }
+  // --- Series covers: tapped, they open full size in the app's viewer (zoom, save, share) -------
+  // The poster on a series page, and each cover in its "View all covers" (in place of the site's
+  // lightbox, which can't zoom). The full size is the cover's URL without its "@280" size.
+  function fullCover(img) {
+    var best = '', bw = -1;
+    (img.getAttribute('srcset') || '').split(',').forEach(function (c) {
+      var p = c.trim().split(/\s+/), w = parseInt(p[1], 10) || 0;
+      if (p[0] && w > bw) { best = p[0]; bw = w; }
+    });
+    var u = (best || img.getAttribute('src') || '').replace(/@\d+(\.[a-z0-9]+)(\?|$)/i, '$1$2');
+    try { return u ? new URL(u, location.href).href : ''; } catch (e) { return ''; }
+  }
+  document.addEventListener('click', function (e) {
+    var t = e.target;
+    if (!native || !t || !t.closest) return;
+    var zoom = t.closest('.mcview__zoom');
+    var box = zoom ? zoom.closest('.mcview__poster') : t.closest('.mpage__poster .poster');
+    var img = box && box.querySelector('img');
+    var src = img ? fullCover(img) : '';
+    if (!/^https:\/\//.test(src)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    var series = seriesInfoHere().title || (img.getAttribute('alt') || '');
+    var label = zoom ? (zoom.getAttribute('aria-label') || '').replace(/^View\s+/, '') : '';
+    post({ t: 'image', src: src, title: series, caption: label });
+  }, true);
+
   function seriesInfoHere() {
     try {
       var data = JSON.parse(document.getElementById('initial-data').textContent);

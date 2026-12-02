@@ -90,7 +90,7 @@ Pick Mihon instead if you want one library across many sites, or a library that 
 
 **Handy extras**
 
-- Share any series; long-press an image to save or share it
+- Share any series; tap a series cover to see it full size and zoom in; long-press an image to save or share it
 - Downloads and library backups work
 - comix links from other apps can open in Comixium (on Android 12 and up, turn on its links under App info → Open by default)
 - Hide the home page announcements and share bar, and show 2 to 5 titles per row there

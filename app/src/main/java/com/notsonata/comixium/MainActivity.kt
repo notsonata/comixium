@@ -39,6 +39,12 @@ import android.hardware.biometrics.BiometricPrompt
 import android.os.CancellationSignal
 import android.view.WindowManager
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
+import com.notsonata.comixium.ui.ImageView
+import com.notsonata.comixium.ui.ImageViewer
+import com.notsonata.comixium.web.cookieManagerFor
 
 class MainActivity : ComponentActivity(), ActivityServices {
 
@@ -48,6 +54,8 @@ class MainActivity : ComponentActivity(), ActivityServices {
     private val notifyPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     private var imageMenu by mutableStateOf<Pair<String, String>?>(null)
+    /** A series cover shown full size (see [onImageView]). */
+    private var imageView by mutableStateOf<ImageView?>(null)
     /** The last crash's report, offered once on the next launch (see [CrashLog]). */
     private var crashReport by mutableStateOf<String?>(null)
     private var fileCallback: ValueCallback<Array<Uri>>? = null
@@ -70,6 +78,12 @@ class MainActivity : ComponentActivity(), ActivityServices {
 
     override fun onImageLongPress(imageUrl: String, pageTitle: String) {
         imageMenu = imageUrl to pageTitle
+    }
+
+    override fun onImageView(imageUrl: String, title: String, caption: String, profile: String?) {
+        // The page's own cookies (spice mode's in a spice page), read here on the main thread.
+        val cookies = runCatching { cookieManagerFor(profile).getCookie(imageUrl) }.getOrNull()
+        imageView = ImageView(imageUrl, title, caption, cookies)
     }
 
     override val canUnlock: Boolean
@@ -171,7 +185,12 @@ class MainActivity : ComponentActivity(), ActivityServices {
                 }
             }
             ComixiumTheme(colors) {
-                ComixiumApp(engine)
+                Box(Modifier.fillMaxSize()) {
+                    ComixiumApp(engine)
+                    imageView?.let { v ->
+                        ImageViewer(v, userAgent = engine.activeTab?.webView?.settings?.userAgentString) { imageView = null }
+                    }
+                }
                 if (updater.prompt) UpdateDialog(updater) { updater.prompt = false }
                 if (explainNotifications) {
                     NotificationExplainer(

@@ -199,6 +199,22 @@ try {
       many ? JSON.stringify({ groups: many.groups.slice(0, 4), current: many.current, series: many.series }) : 'no message', 'series downloads (scanlators)');
     check('Group menu closed again after reading it', !(await page.$('.mpage__group.is-open')), '', 'series downloads');
 
+    // Tapping the cover opens it full size in the app (the URL without its "@280" size).
+    await page.evaluate(() => { window.__msgs.length = 0; document.querySelector('.mpage__poster .poster img')?.click(); });
+    const cover = await page.evaluate(() => window.__msgs.find(m => m.t === 'image'));
+    const coverOk = cover && await page.evaluate(async u => { try { const r = await fetch(u); return r.ok && /^image\//.test(r.headers.get('content-type') || ''); } catch (e) { return false; } }, cover.src);
+    check('Cover tap sends the full-size cover (`.mpage__poster .poster img`, without `@280`)', cover && !/@\d+\./.test(cover.src) && coverOk,
+      cover ? cover.src.replace(/^https:\/\/[^/]+/, '') + (coverOk ? '' : ' (not an image)') : 'no message', 'full-size cover viewer');
+    const coversLink = await page.$('.mpage__covers-link');
+    if (coversLink) {
+      await page.evaluate(() => document.querySelector('.mpage__covers-link').click());
+      const zoom = await until(() => page.$('.mcview__zoom'), 6000);
+      await page.evaluate(() => { window.__msgs.length = 0; document.querySelector('.mcview__zoom')?.click(); }); await wait(400);
+      const other = await page.evaluate(() => window.__msgs.find(m => m.t === 'image'));
+      check('"View all covers" covers open in the app, not the site\'s lightbox (`.mcview__zoom`, `.mcover-lightbox`)',
+        zoom && other && other.caption && !(await page.$('.mcover-lightbox')), other ? `${other.caption}: ${other.src.replace(/^https:\/\/[^/]+/, '')}` : 'no message', 'full-size cover viewer');
+      await page.evaluate(() => document.querySelector('.mcview__back')?.click()); await wait(800);
+    }
   }
 
   // --- Reader -----------------------------------------------------------------------------------

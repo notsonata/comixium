@@ -21,6 +21,11 @@ Spice mode:
 - No notifications for spice titles
 - Needs Android System WebView 123 or newer; More says so on older phones
 
+Series page:
+
+- Tap the cover to see it full size: pinch or double tap to zoom, drag to look around, tap to hide the bars; Save and Share are at the bottom
+- The covers in "View all covers" open the same way, with their volume shown
+
 Home page:
 
 - Titles per row, 2 to 5 (More → App settings → Home page): the home page's carousels and Latest Updates show more titles across, with smaller text and badges at 4 and 5
