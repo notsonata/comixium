@@ -82,10 +82,10 @@ Pick Mihon instead if you want one library across many sites, or a library that 
 
 **Spice mode**
 
-- A private session for adult titles, turned on from More (or a top bar button): its own pages, site settings and downloads, with the content filter set to erotica and pornographic and a rosy theme
+- A private reading session, turned on from More (or a top bar button): its own pages, site settings and downloads, with its own content filter and a rosy theme
 - Private by default: signed out of comix, with saved titles, history and the page you stopped on kept only on the phone (Library and History show them); export and import them as a file
 - Or use your comix account, or a separate account only for spice mode
-- Optional fingerprint or PIN before it turns on, hidden from recent apps while on, off at every launch unless remembered
+- Optional fingerprint or PIN before it turns on; screenshots blocked and hidden from recent apps while on (screenshots can be allowed); off at every launch unless remembered
 - Needs Android System WebView 123 or newer
 
 **Handy extras**
@@ -93,7 +93,7 @@ Pick Mihon instead if you want one library across many sites, or a library that 
 - Share any series; long-press an image to save or share it
 - Downloads and library backups work
 - comix links from other apps can open in Comixium (on Android 12 and up, turn on its links under App info → Open by default)
-- Hide the home page announcements and share bar
+- Hide the home page announcements and share bar, and show 2 to 5 titles per row there
 
 ## Install
 
@@ -134,7 +134,7 @@ Tap the download button next to a chapter, or a series page's Download button to
 <details>
 <summary><b>What is spice mode?</b></summary>
 <br>
-A separate session for adult titles: More → Spice mode. It runs in its own WebView profile, so its login, cookies, site settings, history and downloads are kept apart from the app's, and nothing from it shows outside spice mode. By default it's signed out of comix: Save (in place of Follow) and the chapters you read are kept on the phone only, in Library and History, and comments are read-only. Spice settings can switch it to your comix account (what you read then goes to that account, on every device) or to a separate account. It can ask for the phone's screen lock before turning on, and hides the app from recent apps while on. Back up the private library and history with Export in Spice settings.
+A separate, private reading session: More → Spice mode. It runs in its own WebView profile, so its login, cookies, site settings, history and downloads are kept apart from the app's, and nothing from it shows outside spice mode. By default it's signed out of comix: Save (in place of Follow) and the chapters you read are kept on the phone only, in Library and History, and comments are read-only. Spice settings can switch it to your comix account (what you read then goes to that account, on every device) or to a separate account. It can ask for the phone's screen lock before turning on, and blocks screenshots (which also hides the app in recent apps) while on, unless screenshots are allowed in Spice settings. Back up the private library and history with Export in Spice settings.
 </details>
 
 <details>
@@ -152,7 +152,7 @@ The app hooks into parts of the site, and a daily check flags when comix changes
 <details>
 <summary><b>Where are the settings?</b></summary>
 <br>
-While reading, the gear in the reader controls opens every reader option in one sheet: tapping, volume keys, zoom, full screen, controls layout and the site's own reader settings. More → App settings has the same reader options plus home page blocks, notifications, updates, mobile optimizations, the back animation and its speed, ad blocking, domain and cache. The site's general settings (theme, content filter) open from More → Theme & content filter.
+While reading, the gear in the reader controls opens every reader option in one sheet: tapping, volume keys, zoom, full screen, controls layout and the site's own reader settings. More → App settings has the same reader options plus home page blocks and titles per row, notifications, updates, mobile optimizations, the back animation and its speed, ad blocking, domain and cache. The site's general settings (theme, content filter) open from More → Theme & content filter.
 </details>
 
 <details>

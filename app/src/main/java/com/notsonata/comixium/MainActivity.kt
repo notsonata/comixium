@@ -131,11 +131,18 @@ class MainActivity : ComponentActivity(), ActivityServices {
         crashReport = CrashLog.pending(this)
         if (savedInstanceState == null) handleIntent(intent)
         setContent {
-            // Spice mode with "Hide from recent apps": a blank preview there, and no screenshots.
-            val secure = engine.spice.on && engine.spice.hideRecents
+            // Spice mode: screenshots blocked unless allowed (FLAG_SECURE, which also blanks the app
+            // in recent apps); with them allowed, Android 13+ can still leave it out of recent apps.
+            val spiceOn = engine.spice.on
+            val secure = spiceOn && !engine.spice.allowScreenshots
+            val hideRecents = spiceOn && engine.spice.hideRecents
             DisposableEffect(secure) {
                 if (secure) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
                 else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                onDispose { }
+            }
+            DisposableEffect(hideRecents) {
+                if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(!hideRecents)
                 onDispose { }
             }
             val colors = engine.colors

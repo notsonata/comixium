@@ -1,5 +1,6 @@
 package com.notsonata.comixium.ui
 
+import android.os.Build
 import android.text.format.DateUtils
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -107,7 +108,7 @@ internal fun SpiceMoreSection(spice: SpiceMode, onToggle: (Boolean) -> Unit, onS
         }
         ToggleRow(
             Lucide.Flame, "Spice mode",
-            subtitle = if (spice.on) "On: adult titles, in a session of their own" else "A private session for adult titles",
+            subtitle = if (spice.on) "On: a reading session of its own" else "A private reading session, kept apart",
             checked = spice.on, onChange = onToggle,
         )
         LinkRow(Lucide.Sliders, "Spice settings", subtitle = "Account, look, privacy, backup", onClick = onSettings)
@@ -177,11 +178,11 @@ fun SpiceSettingsScreen(spice: SpiceMode, canLock: Boolean) {
         Section("CONTENT") {
             Choice(
                 "Content filter", "What spice pages show. The site's Theme & content filter can change it too, until this changes.",
-                listOf("adult" to "Adult only", "all" to "All ratings"),
-                if (spice.adultOnly) "adult" else "all",
-            ) { spice.updateAdultOnly(it == "adult") }
+                listOf("spicy" to "Spicy only", "all" to "All ratings"),
+                if (spice.spicyOnly) "spicy" else "all",
+            ) { spice.updateSpicyOnly(it == "spicy") }
             Text(
-                if (spice.adultOnly) "Erotica and pornographic." else "Safe, suggestive, erotica and pornographic.",
+                if (spice.spicyOnly) "The site's erotica and pornographic ratings." else "Every rating the site has.",
                 style = Small, color = c.text3, modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 10.dp),
             )
         }
@@ -241,8 +242,24 @@ fun SpiceSettingsScreen(spice: SpiceMode, canLock: Boolean) {
                 },
             )
             ToggleRow(
-                Lucide.EyeOff, "Hide from recent apps", subtitle = "A blank preview in recent apps, and no screenshots, while spice mode is on",
-                checked = spice.hideRecents, onChange = spice::updateHideRecents,
+                Lucide.Camera, "Allow screenshots",
+                subtitle = if (spice.allowScreenshots) "Screenshots and screen recording work in spice mode"
+                else "Off: screenshots and screen recording are blocked while spice mode is on",
+                checked = spice.allowScreenshots, onChange = spice::updateAllowScreenshots,
+            )
+            // Blocking screenshots blanks the app in recent apps too; with them allowed, only
+            // Android 13 and later can still hide it there.
+            val recentsOwn = Build.VERSION.SDK_INT >= 33
+            ToggleRow(
+                Lucide.EyeOff, "Hide from recent apps",
+                subtitle = when {
+                    !spice.allowScreenshots -> "Always, while screenshots are blocked"
+                    !recentsOwn -> "Needs Android 13 or newer once screenshots are allowed"
+                    else -> "A blank preview in recent apps while spice mode is on"
+                },
+                checked = !spice.allowScreenshots || (recentsOwn && spice.hideRecents),
+                enabled = spice.allowScreenshots && recentsOwn,
+                onChange = spice::updateHideRecents,
             )
         }
         Section("YOUR SPICE DATA") {

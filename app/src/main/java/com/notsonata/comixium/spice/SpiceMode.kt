@@ -28,10 +28,10 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * Spice mode: a private reading session for adult titles. It runs the site in its own WebView
- * profile (its own login, storage, cache and site settings: the normal ones are never touched),
- * with the content filter set to adult titles and a rosy theme, and, while private (the default),
- * signed out of comix: what's read and saved stays in the app ([SpiceData]), only on this phone.
+ * Spice mode: a private reading session. It runs the site in its own WebView profile (its own
+ * login, storage, cache and site settings: the normal ones are never touched), with its own content
+ * filter and a rosy theme, and, while private (the default), signed out of comix: what's read and
+ * saved stays in the app ([SpiceData]), only on this phone.
  */
 class SpiceMode(private val app: Context, private val prefs: SharedPreferences) {
 
@@ -49,14 +49,20 @@ class SpiceMode(private val app: Context, private val prefs: SharedPreferences) 
 
     // --- Settings -----------------------------------------------------------------------------
     var remember by mutableStateOf(prefs.getBoolean(K_REMEMBER, false)); private set
-    /** Erotica and pornographic only (true), or every rating. */
-    var adultOnly by mutableStateOf(prefs.getString(K_RATINGS, "adult") != "all"); private set
+    /** "Spicy only": the site's erotica and pornographic ratings (true), or every rating. */
+    var spicyOnly by mutableStateOf(prefs.getString(K_RATINGS, "spicy") != "all"); private set
     var theme by mutableStateOf(prefs.getBoolean(K_THEME, true)); private set
     var accent by mutableStateOf(prefs.getString(K_ACCENT, null)?.takeIf { HEX.matches(it) } ?: ACCENTS[0].second); private set
     var account by mutableStateOf(Account.of(prefs.getString(K_ACCOUNT, null))); private set
     /** Ask for the phone's screen lock (PIN, pattern, fingerprint...) before turning it on. */
     var lock by mutableStateOf(prefs.getBoolean(K_LOCK, false)); private set
-    /** Blank in recent apps (and no screenshots) while on. */
+    /**
+     * Screenshots (and screen recording) allowed while on. Off: they're blocked (FLAG_SECURE), which
+     * also blanks the app in recent apps. Turning off "Hide from recent apps" in 2.0.0-beta.1 allowed
+     * them, so that choice carries over.
+     */
+    var allowScreenshots by mutableStateOf(prefs.getBoolean(K_SHOTS, prefs.contains(K_HIDE) && !prefs.getBoolean(K_HIDE, true))); private set
+    /** Blank in recent apps while on (with screenshots allowed, only on Android 13 and later). */
     var hideRecents by mutableStateOf(prefs.getBoolean(K_HIDE, true)); private set
     /** A toggle in the top bar, besides the one in More. */
     var topBarIcon by mutableStateOf(prefs.getBoolean(K_TOPBAR, false)); private set
@@ -112,11 +118,12 @@ class SpiceMode(private val app: Context, private val prefs: SharedPreferences) 
     }
 
     fun updateRemember(v: Boolean) { remember = v; prefs.edit { putBoolean(K_REMEMBER, v) } }
-    fun updateAdultOnly(v: Boolean) { adultOnly = v; prefs.edit { putString(K_RATINGS, if (v) "adult" else "all") }; restart() }
+    fun updateSpicyOnly(v: Boolean) { spicyOnly = v; prefs.edit { putString(K_RATINGS, if (v) "spicy" else "all") }; restart() }
     fun updateTheme(v: Boolean) { theme = v; prefs.edit { putBoolean(K_THEME, v) }; restart() }
     fun updateAccent(hex: String) { if (HEX.matches(hex)) { accent = hex; prefs.edit { putString(K_ACCENT, hex) }; restart() } }
     fun updateLock(v: Boolean) { lock = v; prefs.edit { putBoolean(K_LOCK, v) } }
     fun updateHideRecents(v: Boolean) { hideRecents = v; prefs.edit { putBoolean(K_HIDE, v) } }
+    fun updateAllowScreenshots(v: Boolean) { allowScreenshots = v; prefs.edit { putBoolean(K_SHOTS, v) } }
     fun updateTopBarIcon(v: Boolean) { topBarIcon = v; prefs.edit { putBoolean(K_TOPBAR, v) } }
 
     /**
@@ -165,7 +172,7 @@ class SpiceMode(private val app: Context, private val prefs: SharedPreferences) 
 
     /** Prepended to the page script in spice pages: the site settings to start with (comixium.js). */
     fun startConfig(): String = JSONObject()
-        .put("ratings", JSONArray(if (adultOnly) listOf("erotica", "pornographic") else listOf("safe", "suggestive", "erotica", "pornographic")))
+        .put("ratings", JSONArray(if (spicyOnly) listOf("erotica", "pornographic") else listOf("safe", "suggestive", "erotica", "pornographic")))
         .put("theme", if (theme) JSONObject().put("bg", BASE_BG).put("text", BASE_TEXT).put("accent", accent) else JSONObject.NULL)
         .put("private", private)
         .put("auth", if (account == Account.MAIN) mainAuthStore ?: JSONObject.NULL else JSONObject.NULL)
@@ -291,6 +298,7 @@ class SpiceMode(private val app: Context, private val prefs: SharedPreferences) 
         private const val K_ACCOUNT = "spice_account"
         private const val K_LOCK = "spice_lock"
         private const val K_HIDE = "spice_hide_recents"
+        private const val K_SHOTS = "spice_screenshots"
         private const val K_TOPBAR = "spice_topbar"
     }
 }

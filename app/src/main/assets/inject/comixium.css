@@ -925,3 +925,36 @@ html[data-cx-spice-private] .mpage__cta.cx-has-continue > .mpage__read {
   font-size: 12px;
   color: var(--text-3);
 }
+
+/* Home page: titles per row (App settings → Home page), 3 to 5 instead of the site's 2 on phones.
+   The carousels' slides (Swiper, sized by CSS) and the Latest Updates grid. */
+html[data-cx-home-cols="3"] { --cx-home-cols: 3; --cx-home-gap: 12px; }
+html[data-cx-home-cols="4"] { --cx-home-cols: 4; --cx-home-gap: 10px; }
+html[data-cx-home-cols="5"] { --cx-home-cols: 5; --cx-home-gap: 8px; }
+html[data-cx-home-cols][data-cx-page="home"] .rail-swiper:not(.hcoll-swiper) .swiper-slide {
+  width: calc((100% - (var(--cx-home-cols) - 1) * var(--cx-home-gap)) / var(--cx-home-cols)) !important;
+  margin-right: var(--cx-home-gap) !important;
+}
+html[data-cx-home-cols][data-cx-page="home"] .grid-updates {
+  grid-template-columns: repeat(var(--cx-home-cols), minmax(0, 1fr)) !important;
+  column-gap: var(--cx-home-gap) !important;
+}
+/* At 4 and 5 per row the cards are 70 to 90px wide: smaller text, the chapter and time wrap
+   instead of running into the next card, and the rank badge and + button shrink. */
+html:is([data-cx-home-cols="4"], [data-cx-home-cols="5"])[data-cx-page="home"] :is(.rail-swiper, .grid-updates) .card {
+  gap: 6px;
+}
+html:is([data-cx-home-cols="4"], [data-cx-home-cols="5"])[data-cx-page="home"] :is(.rail-swiper, .grid-updates) .card__meta {
+  flex-wrap: wrap; justify-content: center; gap: 0 6px; padding: 0; overflow: hidden; font-size: 11px;
+}
+html:is([data-cx-home-cols="4"], [data-cx-home-cols="5"])[data-cx-page="home"] :is(.rail-swiper, .grid-updates) .card__title {
+  font-size: 12.5px; margin-top: 2px; overflow-wrap: break-word; hyphens: auto;
+}
+html[data-cx-home-cols="5"][data-cx-page="home"] :is(.rail-swiper, .grid-updates) .card__title { font-size: 11.5px; }
+html[data-cx-home-cols="5"][data-cx-page="home"] :is(.rail-swiper, .grid-updates) .card__meta { font-size: 10px; }
+html:is([data-cx-home-cols="4"], [data-cx-home-cols="5"])[data-cx-page="home"] .rail-swiper .card__rank {
+  transform: scale(.8); transform-origin: top left;
+}
+html:is([data-cx-home-cols="4"], [data-cx-home-cols="5"])[data-cx-page="home"] :is(.rail-swiper, .grid-updates) .card__menu {
+  top: 4px; right: 4px; transform: scale(.8); transform-origin: top right;
+}
