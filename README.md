@@ -1,13 +1,13 @@
-<p align="center">
+<h1 align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.svg">
     <img alt="Comixium" src="docs/images/logo-light.svg" width="380">
   </picture>
-</p>
+</h1>
 
 <p align="center">
-  <b>comix as a real Android app.</b><br>
-  The site you know and love, with native navigation, a better reader and no ads.
+  <b>Comixium is an unofficial Android app for comix (comix.ws).</b><br>
+  Read manga, manhwa and manhua on the site you know, with native navigation, a better reader, offline chapters and no ads.
 </p>
 
 <p align="center">
@@ -23,7 +23,7 @@
 
 | Home | Series | Reader | Spice mode | More |
 | :---: | :---: | :---: | :---: | :---: |
-| <img src="docs/images/screen-home.png" width="160" alt="Home tab"> | <img src="docs/images/screen-series.png" width="160" alt="Series page"> | <img src="docs/images/screen-reader.png" width="160" alt="Full screen reader"> | <img src="docs/images/screen-spice.png" width="160" alt="Spice settings"> | <img src="docs/images/screen-more.png" width="160" alt="More tab"> |
+| <img src="docs/images/screen-home.png" width="160" alt="Comixium home tab"> | <img src="docs/images/screen-series.png" width="160" alt="Comixium series page"> | <img src="docs/images/screen-reader.png" width="160" alt="Comixium full screen reader"> | <img src="docs/images/screen-spice.png" width="160" alt="Comixium spice mode settings"> | <img src="docs/images/screen-more.png" width="160" alt="Comixium More tab"> |
 
 ## Features
 
