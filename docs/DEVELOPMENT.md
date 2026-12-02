@@ -218,6 +218,13 @@ usually keeps them out of it).
   the full-size address (the largest `srcset` entry, else the address without its `@280` size). The
   app shows it in `ImageViewer`, drawn in the activity's own window rather than a dialog, so spice
   mode's `FLAG_SECURE` covers it; it's fetched with the page profile's cookies.
+- The site's settings (`settings_v2`: content filter, content preferences, theme, home sections)
+  are read once when a page loads, and the app keeps a page open per tab. The page script wraps
+  `Storage.prototype.setItem` to remember what this page last wrote, and listens for the `storage`
+  event (fired in the other pages of the same profile): when another page changed them (compared
+  without key order or derived fields like `customThemePalette`), it drops this page's own writes of
+  its outdated copy and reloads it, at once while hidden (tabs out of sight are paused, so hidden),
+  else on `visibilitychange`.
 - Titles per row (2 to 5): `html[data-cx-grid-cols]`, on every page. The carousels are Swiper rails
   with `slidesPerView: 'auto'`, sized by the slides' CSS width (`.rail-swiper .swiper-slide`, 2 per
   view under 500px); the stylesheet overrides that width, and the columns of the home page's
