@@ -988,6 +988,7 @@
   function fitSeriesHeader() {
     var hero = document.querySelector('.mpage__hero-inner');
     if (!hero) return;
+    reviewsChip(hero);
     if (!prefs.mobile) { hero.classList.remove('cx-head-stacked'); return; }
     var parts = ['.mpage__poster', '.mpage__title-row', '.mpage__badges', '.mpage__byline'].map(function (sel) { return hero.querySelector(sel); });
     if (!parts[0] || !parts[1]) return;
@@ -1001,6 +1002,31 @@
     hero.classList.add('cx-head-stacked');
     var under = height();
     if (under >= beside - 4) hero.classList.remove('cx-head-stacked');
+  }
+  // The reviews chip ("89% recommend · Very Positive (42)") sits in the stats beside the cover,
+  // where it wraps. On phones a copy takes a row of its own under the cover and title (one line
+  // when it fits) and passes taps to the site's chip, hidden there (comixium.css). A copy, not the
+  // chip itself: the site removes its chip from where it put it, and a moved one would break that.
+  function reviewsChip(hero) {
+    var copy = hero.querySelector('.cx-reviews-chip');
+    var orig = prefs.mobile ? hero.querySelector('.mpage__byline .mpage__reviews-chip') : null;
+    var byline = orig && orig.closest('.mpage__byline');
+    hero.classList.toggle('cx-has-chip', !!byline);
+    if (!byline) { if (copy) copy.remove(); return; }
+    if (!copy) {
+      copy = document.createElement('button');
+      copy.type = 'button';
+      copy.addEventListener('click', function () {
+        var o = document.querySelector('.mpage__byline .mpage__reviews-chip');
+        if (o) o.click();
+      });
+    }
+    if (copy.previousElementSibling !== byline) byline.insertAdjacentElement('afterend', copy);
+    var cls = orig.className + ' cx-reviews-chip';
+    if (copy.className !== cls) copy.className = cls;
+    if (copy.innerHTML !== orig.innerHTML) copy.innerHTML = orig.innerHTML;
+    setAttr(copy, 'aria-label', orig.getAttribute('aria-label'));
+    setAttr(copy, 'title', orig.getAttribute('title'));
   }
   window.addEventListener('resize', function () { fitSeriesHeader(); });
   // Text changes size when the site's font arrives, with nothing else changing on the page.

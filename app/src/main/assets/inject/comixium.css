@@ -639,6 +639,51 @@ html[data-cx-mobile] .mpage__hero-inner.cx-head-stacked {
     "share share"
     "note note" / 120px minmax(0, 1fr) !important;
 }
+/* With reviews, their chip ("89% recommend · Very Positive (42)") gets a full-width row under the
+   cover and title instead of wrapping beside the cover (a copy made by reviewsChip). */
+html[data-cx-mobile] .mpage__hero-inner.cx-has-chip {
+  grid-template:
+    "poster title" auto
+    "poster badges" auto
+    "poster byline" 1fr
+    "chip chip"
+    "credits credits"
+    "alts alts"
+    "cta cta"
+    "desc desc"
+    "details details"
+    "share share"
+    "note note" / 120px minmax(0, 1fr) !important;
+}
+html[data-cx-mobile] .mpage__hero-inner.cx-has-chip.cx-head-stacked {
+  grid-template:
+    "poster title" 1fr
+    "badges badges"
+    "byline byline"
+    "chip chip"
+    "credits credits"
+    "alts alts"
+    "cta cta"
+    "desc desc"
+    "details details"
+    "share share"
+    "note note" / 120px minmax(0, 1fr) !important;
+}
+html[data-cx-mobile] .mpage__byline .mpage__reviews-chip {
+  display: none !important;
+}
+html[data-cx-mobile] .cx-reviews-chip {
+  grid-area: chip;
+  justify-self: start;
+  max-width: 100%;
+  padding: 5px 10px;
+  font-size: var(--text-sm);
+  line-height: 1.35;
+}
+html[data-cx-mobile] .cx-reviews-chip strong {
+  color: var(--text);
+  font-weight: 700;
+}
 html[data-cx-mobile] .mpage__title-row {
   margin-top: 0 !important;
   align-self: start;
