@@ -11,6 +11,7 @@ Reader:
 
 Series page:
 
+- The recommendation (e.g. "89% recommend · Very Positive (42)") has a row of its own under the cover and title, on one line when it fits, instead of wrapping beside the cover; tapping it still opens the reviews
 - Reviews (comix's new section next to Comments) are read-only in private spice mode: no prompt to write one, no Helpful votes and no Report, like comments
 
 ## 2.0.0

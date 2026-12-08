@@ -252,6 +252,22 @@ try {
       await page.evaluate(() => document.querySelector('.mcview__back')?.click()); await wait(800);
     }
   }
+  // The reviews chip in the stats beside the cover: on phones a copy has its own row under the
+  // cover and title, on one line, and a tap on it goes to the reviews (a title with reviews).
+  if (await open('/title/9nej6-return-of-the-blossoming-blade')) {
+    const chip = await until(() => page.evaluate(() => {
+      const orig = document.querySelector('.mpage__byline .mpage__reviews-chip'), copy = document.querySelector('.mpage__hero-inner .cx-reviews-chip');
+      if (!orig || !copy) return null;
+      const c = copy.getBoundingClientRect(), p = document.querySelector('.mpage__poster').getBoundingClientRect();
+      return { hidden: orig.offsetWidth === 0, under: c.top >= p.bottom - 1, oneLine: c.height < 40, text: copy.textContent.replace(/\s+/g, ' ').trim() };
+    }), 8000);
+    const y0 = await page.evaluate(() => scrollY);
+    await page.evaluate(() => document.querySelector('.cx-reviews-chip')?.click());
+    const went = await until(() => page.evaluate(y => (scrollY > y + 200 && document.querySelector('.mdisc .utab.is-on')?.textContent.includes('Reviews')) || null, y0), 4000);
+    check('Reviews chip on a row of its own under the cover (`.mpage__byline .mpage__reviews-chip`), tapping it opens the reviews',
+      chip && chip.hidden && chip.under && chip.oneLine && went, chip ? JSON.stringify({ ...chip, went: !!went }) : 'no chip', 'series header layout');
+    if (titleHref) await open(titleHref); // the reader below starts from the series found above
+  }
 
   // --- Reader -----------------------------------------------------------------------------------
   // Uses the chapter found above, or a known one if the series page was behind a challenge.
