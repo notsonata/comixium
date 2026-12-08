@@ -747,14 +747,34 @@
   }
   function goChapter(dir, e) {
     var pick = pickFor(dir);
-    if (!pick || siteGoesThere(pick)) return;
+    if (!pick || siteGoesThere(pick)) { stepFrom = readerPath(); stepAt = Date.now(); return; }
     e.preventDefault();
     e.stopImmediatePropagation();
-    location.replace(pick.path);
+    // A fresh load resumes the page the account last reached in that chapter; Prev and Next start
+    // it at page 1, as the site's own buttons do (#page= is the site's start page).
+    location.replace(pick.path + '#page=1');
+  }
+  // The site's own Prev and Next switch chapters in place, keeping the scroll offset until the new
+  // chapter's data and, signed in, its saved page have loaded (and for good if that fails): the new
+  // chapter showed from the middle. It starts at the top as soon as its address is set.
+  var stepFrom = '', stepAt = 0;
+  function chapterStepped() {
+    var p = readerPath();
+    if (!stepFrom || p === stepFrom) return;
+    var fresh = Date.now() - stepAt < 30000;
+    stepFrom = '';
+    // Instant: the site's smooth scrolling would run through the whole chapter on the way up.
+    if (p && fresh) window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+  }
+  // The start page in the address has been read once the pages are listed; a reload resumes again.
+  function dropStartPage() {
+    if (location.hash === '#page=1' && document.querySelector('.rpage-progress__seg')) {
+      history.replaceState(history.state, '', location.pathname + location.search);
+    }
   }
   window.addEventListener('click', function (e) {
     var d = chapterButton(e.target);
-    if (d) goChapter(d.dir, e);
+    if (d && !d.btn.disabled) goChapter(d.dir, e);
   }, true);
   window.addEventListener('keydown', function (e) {
     if (!isReader() || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -769,6 +789,7 @@
   }
   function preferScanlator() {
     if (!isReader()) return;
+    dropStartPage();
     askChoice(false);
     chapterListPrefer();
     // The site disables Prev or Next when the locked group has no chapter there; another group may.
@@ -1536,6 +1557,7 @@
     var orig = history[m];
     history[m] = function () {
       var r = orig.apply(this, arguments);
+      chapterStepped();
       // The router names each page it shows (history.state.id); kept with the cached page.
       var st = arguments[0], hit = pageCache[location.pathname + location.search];
       if (m === 'replaceState' && hit && st && st.id != null) hit.id = st.id;

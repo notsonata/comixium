@@ -53,6 +53,7 @@ Everything Comixium adds on top of comix. The short version is in the [README](.
 - Content filter set to erotica and pornographic (or all ratings), with the site's dark colours and a rose, ruby, coral or magenta accent
 - Private by default: signed out of comix; Save takes Follow's place, and saved titles, history and the page you stopped on stay on the phone (Library and History show them)
 - Series pages mark the chapters you've read and offer Continue at the page you stopped on
+- Comments and reviews are read-only, and Follow, Rate, likes and bookmarks are hidden
 - Export and import the private library and history as a file
 - Or use your comix account, or a separate account only for spice mode
 - Optional fingerprint, face or PIN before it turns on or its settings open

@@ -890,7 +890,10 @@ html[data-cx-spice-private] .cm-item__ctrls,
 html[data-cx-spice-private] .rpage-chap-ending__like,
 html[data-cx-spice-private] .rpage-cmpanel__like,
 html[data-cx-spice-private] .rpage-cmpanel__follow,
-html[data-cx-spice-private] .mrec-vote {
+html[data-cx-spice-private] .mrec-vote,
+html[data-cx-spice-private] .rv-own,
+html[data-cx-spice-private] .rv-card__votes,
+html[data-cx-spice-private] .rv-card__actions {
   display: none !important;
 }
 /* The app's Save (in Follow's place) and Continue (in Start reading's, once there's a chapter to go back to). */

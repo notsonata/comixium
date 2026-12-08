@@ -2,6 +2,17 @@
 
 Each section becomes the notes of the GitHub release for that version.
 
+## 2.0.1
+
+Reader:
+
+- Next and Prev chapter open the new chapter at the top. Signed in, the site waits for the account's saved page in that chapter before scrolling up, so the new chapter could show from the middle (and stay there if that request failed)
+- With Prefer scanlator, Next and Prev also start the chosen version at page 1 instead of resuming the page last reached in it
+
+Series page:
+
+- Reviews (comix's new section next to Comments) are read-only in private spice mode: no prompt to write one, no Helpful votes and no Report, like comments
+
 ## 2.0.0
 
 Spice mode:

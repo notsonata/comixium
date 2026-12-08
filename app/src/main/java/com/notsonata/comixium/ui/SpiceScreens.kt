@@ -216,7 +216,7 @@ fun SpiceSettingsScreen(spice: SpiceMode, canLock: Boolean) {
             AccountChoice(
                 on = spice.account == SpiceMode.Account.PRIVATE,
                 title = "Private",
-                subtitle = "Signed out of comix. Saved titles, history and reading progress stay on this phone; comments are read-only.",
+                subtitle = "Signed out of comix. Saved titles, history and reading progress stay on this phone; comments and reviews are read-only.",
             ) { pickAccount(spice, SpiceMode.Account.PRIVATE) { confirm = it } }
             AccountChoice(
                 on = spice.account == SpiceMode.Account.MAIN,

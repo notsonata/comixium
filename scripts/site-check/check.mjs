@@ -334,7 +334,31 @@ try {
       await page.evaluate(() => document.querySelector('.rpage-floatctl button[aria-label="Next chapter"]')?.click());
       const went = await until(() => page.evaluate(to => location.pathname === to || null, other), 10000);
       check('Prefer scanlator: Next opens the picked version', went, page.url(), 'Prefer scanlator');
+      // Signed in, a fresh load resumes the page the account last reached; Next asks for page 1
+      // (#page=1, dropped from the address once the reader has read it).
+      const top = went && await until(() => page.evaluate(() => (location.hash === '' && document.querySelector('.rpage-progress__seg') && scrollY < 50) || null), 10000);
+      check('Prefer scanlator: Next starts the picked chapter at page 1 (`#page=1`)', !!top, went ? JSON.stringify(await page.evaluate(() => ({ hash: location.hash, y: scrollY }))) : 'not opened', 'Prefer scanlator');
       await page.evaluate(() => window.__comixium.setPrefs({ preferGroups: {} })).catch(() => {});
+
+      // The site's own Next switches chapters in place and, signed in, only scrolls up once the
+      // account's saved page for the new chapter has loaded (never, if that fails). Holding its
+      // scrolling back stands in for that wait: the page script brings the new chapter to the top.
+      const stepFrom = '/title/9nej6-return-of-the-blossoming-blade/11578620-chapter-185';
+      if (await open(stepFrom)) {
+        await page.evaluate(() => {
+          window.scrollTo({ top: Math.min(20000, document.documentElement.scrollHeight / 2), behavior: 'instant' });
+          const to = window.scrollTo.bind(window), into = Element.prototype.scrollIntoView;
+          window.__cxHold = true;
+          // (the site's calls only: the page script's own goes through)
+          window.scrollTo = function (a) { if (window.__cxHold && a && typeof a === 'object' && !/chapterStepped/.test(new Error().stack)) return; return to.apply(null, arguments); };
+          Element.prototype.scrollIntoView = function () { if (!window.__cxHold) return into.apply(this, arguments); };
+          document.querySelector('.rpage-floatctl button[aria-label="Next chapter"]')?.click();
+        });
+        const moved = await until(() => page.evaluate(f => location.pathname !== f || null, stepFrom), 10000);
+        await wait(300);
+        const y = await page.evaluate(() => { window.__cxHold = false; return Math.round(scrollY); });
+        check('Next starts the new chapter at the top before the site does', moved && y < 50, `${moved ? 'switched' : 'did not switch'}, y ${y}`, 'Next chapter');
+      } else check('Next starts the new chapter at the top before the site does', false, '', 'Next chapter');
     }
 
     // Downloads run collect.js in a page of their own, with every image answered by a placeholder
@@ -531,6 +555,18 @@ try {
       const ctrls = await xp.evaluate(() => ['.rpage-chap-ending__like', '.rpage-cmpanel__like', '.rpage-cmpanel__follow'].filter(q => document.querySelector(q)).length);
       check('Reader Like and Follow hidden', await xp.evaluate(() => ['.rpage-chap-ending__like', '.rpage-cmpanel__like', '.rpage-cmpanel__follow']
         .every(q => [...document.querySelectorAll(q)].every(e => getComputedStyle(e).display === 'none'))), `${ctrls} of 3 present`, 'private reading');
+    }
+    // Reviews read only: no prompt to write one, no Helpful votes, no Report (a title with reviews).
+    if (await open('/title/9nej6-return-of-the-blossoming-blade', xp)) {
+      await xp.evaluate(() => document.querySelector('.mdisc')?.scrollIntoView());
+      // (the cards' footers can draw a moment after the cards)
+      const review = () => xp.evaluate(() => {
+        if (!document.querySelector('.rv-card')) return null;
+        const q = ['.rv-own', '.rv-card__votes', '.rv-card__actions'];
+        return { present: q.filter(s => document.querySelector(s)).length, shown: q.filter(s => [...document.querySelectorAll(s)].some(e => e.offsetWidth > 0)).length };
+      });
+      const rv = await until(async () => { const r = await review(); return r && r.present === 3 ? r : null; }, 12000) || await review().catch(() => null);
+      checkData('Reviews read only (`.rv-own`, `.rv-card__votes`, `.rv-card__actions` hidden)', rv && rv.present === 3 && rv.shown === 0, rv ? `${rv.present} of 3 present, ${rv.shown} shown` : 'no reviews', 'private reading');
     }
     await xc.close();
   }
