@@ -58,6 +58,21 @@
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
 
+        <!-- MangaBaka's sign-in comes back here (the redirect registered with MangaBaka). -->
+        <activity
+            android:name=".mangabaka.MangaBakaRedirectActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="com.notsonata.comixium" />
+            </intent-filter>
+        </activity>
+
         <service
             android:name=".backup.BackupJob"
             android:exported="false"

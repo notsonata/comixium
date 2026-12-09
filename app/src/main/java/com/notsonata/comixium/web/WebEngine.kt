@@ -57,7 +57,7 @@ class WebEngine(private val app: Application) {
     val spice = SpiceMode(app, prefs).also {
         it.onSwitch = { on -> if (!on) closeSpiceTabs(); pushPagePrefs() }
         it.onRestart = { closeSpiceTabs() }
-        it.onData = { pushSpice() }
+        it.onData = { pushSpice(); onSpiceData?.invoke() }
     }
 
     private var spiceDownloadsMade = false
@@ -140,6 +140,9 @@ class WebEngine(private val app: Application) {
             spiceTitleIds.save()
         }
     }
+
+    /** Spice mode's reading or library changed (MangaBaka sync listens). */
+    var onSpiceData: (() -> Unit)? = null
 
     var tabRequest by mutableStateOf<String?>(null)
 

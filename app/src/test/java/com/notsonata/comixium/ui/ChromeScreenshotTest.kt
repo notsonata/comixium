@@ -234,7 +234,7 @@ class ChromeScreenshotTest {
         return sm
     }
 
-    @Test @Config(qualifiers = "w412dp-h2400dp-xhdpi")
+    @Test @Config(qualifiers = "w412dp-h2800dp-xhdpi")
     fun spiceSettings() {
         val sm = spiceMode()
         shot("spice_settings", spiceColors) {
@@ -246,6 +246,10 @@ class ChromeScreenshotTest {
                         backup = SpiceBackupUi(
                             auto = true, folder = "Private/Spice", ownFolder = true, interval = "Daily",
                             status = "Last 3 hours ago: library, history and progress", running = false,
+                        ),
+                        mangabaka = MangaBakaUi(
+                            account = "reader", connecting = false, autoSync = true, privateEntries = true,
+                            status = "42 titles · 3 updated · 2 not on MangaBaka · 9 Dec, 16:40", running = false,
                         ),
                     )
                 }
