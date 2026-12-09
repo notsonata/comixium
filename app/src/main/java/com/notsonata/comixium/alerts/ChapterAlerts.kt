@@ -117,9 +117,9 @@ class ChapterAlerts(private val app: Context, private val prefs: SharedPreferenc
             mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
         }
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
-            WebViewCompat.addDocumentStartJavaScript(wv, script, Site.ORIGIN_RULES)
+            WebViewCompat.addDocumentStartJavaScript(wv, script, Site.originRules)
         }
-        WebViewCompat.addWebMessageListener(wv, "ComixiumAlerts", Site.ORIGIN_RULES) { _, message, _, isMainFrame, _ ->
+        WebViewCompat.addWebMessageListener(wv, "ComixiumAlerts", Site.originRules) { _, message, _, isMainFrame, _ ->
             if (isMainFrame) message.data?.let { answer.complete(it) }
         }
         wv.webViewClient = object : WebViewClientCompat() {

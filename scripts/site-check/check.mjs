@@ -601,6 +601,75 @@ try {
     check('The check page (`/privacy`) has the header and reads the login state', got && got.auth === 'out', got ? JSON.stringify(got) : 'no answer', 'new-chapter notifications');
     await ac.close();
   }
+
+  // --- Domains ----------------------------------------------------------------------------------
+  // The app reads comix's list at mycomix.info (DomainList.kt: the "Domains" section's links and
+  // copy buttons), leaves a domain that sends pages to `/user/domain-move` (Site.MOVE_PATH), and
+  // moves the site's data to the new domain with SiteDataMover.kt's scripts, run here the same way
+  // (on a blank page answered for each domain).
+  section = 'Domains';
+  blockedSection = false;
+  {
+    const UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36';
+    const hub = await fetch('https://mycomix.info/', { headers: { 'User-Agent': UA, Accept: 'text/html' } }).then(r => r.ok ? r.text() : '').catch(() => '');
+    const part = (hub.match(/id="domains-title"([\s\S]*?)<\/section>/) || [])[1] || '';
+    const listed = [...new Set([...part.matchAll(/(?:data-copy|href)="https:\/\/([A-Za-z0-9.-]+)\/?"/g)]
+      .map(m => m[1].toLowerCase().replace(/^www\./, ''))
+      .filter(h => /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(h) && h.split('.')[0].includes('comix') && !h.startsWith('mycomix')))];
+    check('mycomix.info lists comix\'s domains (`#domains-title` section)', listed.length > 0 && listed.length <= 8,
+      listed.join(', ') || (hub ? 'no domains found' : 'mycomix.info not reachable'), 'domain list, moving on when comix leaves a domain');
+    const loc = await fetch('https://comix.to/home', { redirect: 'manual', headers: { 'User-Agent': UA } })
+      .then(r => r.headers.get('location') || `status ${r.status}`).catch(() => 'not reachable');
+    const elsewhere = /^https?:/.test(loc) && new URL(loc).host === 'comix.to' && !/\/user\/domain-move\/?$/.test(new URL(loc).pathname);
+    check('A domain comix left (comix.to) sends pages to `/user/domain-move`', !elsewhere, loc, 'leaving a domain comix is moving away from');
+
+    const target = listed.find(d => d !== new URL(BASE).host);
+    if (target) {
+      const mover = readFileSync(join(root, 'app/src/main/java/com/notsonata/comixium/web/SiteDataMover.kt'), 'utf8');
+      const grab = name => (mover.match(new RegExp('private const val ' + name + ' =\\s*([\\s\\S]*?)\\n\\s*(?:\\n|})')) || [])[1]
+        .split('\n').map(l => l.trim().replace(/^\+\s*/, '').replace(/\s*\+$/, '')).filter(Boolean).map(l => JSON.parse(l)).join('');
+      const READ = grab('READ'), WRITE = grab('WRITE');
+      const dc = await browser.newContext({ userAgent: UA, viewport: { width: 412, height: 915 } });
+      await dc.route(/\/__comixium__\/site-data$/, r => r.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><meta charset=utf-8><title></title>' }));
+      const dp = await dc.newPage();
+      const visit = async (url) => {
+        await dp.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 }).catch(() => {});
+        for (let i = 0; i < 15 && await challenged(dp); i++) await wait(1000);
+        if (await challenged(dp)) return false;
+        await dp.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {});
+        return true;
+      };
+      if (await visit(BASE + '/home') && await visit(`https://${target}/home`)) {
+        // Signed out on the old domain: a search, a reader choice, the app's reader layout. The new
+        // domain has a key of its own from an earlier visit.
+        await dp.evaluate(() => localStorage.setItem('cx.stale', '1'));
+        await visit(BASE + '/home');
+        await dp.evaluate(() => {
+          localStorage.setItem('front_t3.searchHistory', JSON.stringify(['comixium carry check']));
+          localStorage.setItem('rpage.lockGroup', '1');
+          localStorage.setItem('comixium.reader', JSON.stringify({ layout: 'rail', x: 'left' }));
+        });
+        await dp.goto(BASE + '/__comixium__/site-data');
+        const data = await dp.evaluate(READ);
+        await dp.goto(`https://${target}/__comixium__/site-data`);
+        await dp.evaluate(`(${WRITE})(${JSON.stringify(data)}, false)`);
+        await visit(`https://${target}/home`);
+        await wait(1500);
+        const after = await dp.evaluate(() => Object.fromEntries(Object.keys(localStorage).map(k => [k, localStorage.getItem(k)])));
+        const kept = [
+          /comixium carry check/.test(after['front_t3.searchHistory'] || '') && 'search history',
+          after['rpage.lockGroup'] === '1' && 'reader choice',
+          /"x":"left"/.test(after['comixium.reader'] || '') && 'app reader layout',
+        ].filter(Boolean);
+        check(`The site keeps the data moved to another domain (${new URL(BASE).host} → ${target})`, kept.length === 3 && !('cx.stale' in after),
+          `kept: ${kept.join(', ') || 'nothing'}; ${'cx.stale' in after ? 'old key left' : 'old key gone'}`, 'settings and history surviving a domain switch');
+      } else {
+        blockedSection = true;
+        check(`The site keeps the data moved to another domain (${new URL(BASE).host} → ${target})`, false, 'challenged', 'settings and history surviving a domain switch');
+      }
+      await dc.close();
+    }
+  }
 } catch (e) {
   check('Check script ran to the end', false, String(e && e.stack || e));
 } finally {

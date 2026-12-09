@@ -115,7 +115,7 @@ class ChapterDownloads(
         private set
 
     /** The domain the app uses now, for chapters picked up again after a restart. */
-    var domain: () -> String = { Site.DOMAINS[0] }
+    var domain: () -> String = { Site.current }
 
     /** Called after any change, so pages showing download buttons can be updated. */
     var onChange: (() -> Unit)? = null
@@ -453,7 +453,8 @@ class ChapterDownloads(
         val (titleSeries, titleLabel) = splitTitle(pages.title)
         val seriesTitle = pages.seriesTitle.ifBlank { titleSeries }.ifBlank { r.seriesTitle }.ifBlank { link.seriesSlug }
         val label = titleLabel.ifBlank { r.label }.ifBlank { "Ch.${link.number}" }
-        val coverUrl = pages.coverUrl.ifBlank { r.coverUrl }
+        // On the domain in use (one saved with the queue may be on a domain comix has left).
+        val coverUrl = pages.coverUrl.ifBlank { r.coverUrl }.let { if (Site.isSiteUrl(it)) Site.swapDomain(it, Site.current) else it }
         // The cover is on comix itself, behind its Cloudflare check: send the profile's cookies.
         val coverCookies = coverUrl.takeIf { Site.isSiteUrl(it) }?.let { runCatching { cookieManagerFor(profile).getCookie(it) }.getOrNull() }
         val rec = pages.recording

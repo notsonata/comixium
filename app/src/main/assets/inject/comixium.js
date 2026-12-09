@@ -1,5 +1,5 @@
 /*
- * Comixium page script. Injected at document start into comix.ws / comix.to pages only.
+ * Comixium page script. Injected at document start into comix pages only (its domains: see Site.kt).
  *  - installs the app stylesheet (ad hiding, native-chrome adjustments)
  *  - neutralises the site's popunder (an empty full-screen <a target=_blank> on <body>)
  *  - reports page state (url, title, login, reader, open dialog, theme colours) to the app

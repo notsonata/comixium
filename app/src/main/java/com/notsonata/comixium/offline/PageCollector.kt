@@ -101,6 +101,12 @@ class PageCollector(
     /** Callers take turns (series downloads and Prefer scanlator share the finder). */
     private val turns = Mutex()
 
+    /** Waits until the site's data is on the domain of a page about to be loaded (see SiteDataMover). */
+    var beforeLoad: suspend (url: String) -> Unit = {}
+
+    /** The domains the WebView's script was allowed on; a new one needs a new WebView. */
+    private var rules: Set<String> = emptySet()
+
     /** Runs [job] on [url]; [progress] gets (found, total) as the reader fills pages in. */
     suspend fun collect(url: String, job: Job, progress: (found: Int, total: Int) -> Unit = { _, _ -> }): Result =
         turns.withLock { run(url, job, progress) }
@@ -108,6 +114,8 @@ class PageCollector(
     private suspend fun run(url: String, job: Job, progress: (found: Int, total: Int) -> Unit): Result {
         uses++
         if (!host.isAttachedToWindow || host.windowVisibility != View.VISIBLE) return Result.NotNow
+        beforeLoad(url)
+        if (webView != null && rules != Site.originRules) release(force = true)
         val wv = webView ?: create().also { webView = it }
         val done = CompletableDeferred<Result>()
         pending = done
@@ -149,8 +157,8 @@ class PageCollector(
     }
 
     /** Frees the WebView when the queue is empty (not while a job runs: that caller frees it later). */
-    fun release() {
-        if (turns.isLocked) return
+    fun release(force: Boolean = false) {
+        if (turns.isLocked && !force) return
         interrupt()
         webView?.let {
             host.removeView(it)
@@ -177,10 +185,10 @@ class PageCollector(
             mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
         }
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
-            WebViewCompat.addDocumentStartJavaScript(wv, script, Site.ORIGIN_RULES)
+            WebViewCompat.addDocumentStartJavaScript(wv, script, Site.originRules)
         }
         if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
-            WebViewCompat.addWebMessageListener(wv, "ComixiumCollector", Site.ORIGIN_RULES) { _, message, _, isMainFrame, reply ->
+            WebViewCompat.addWebMessageListener(wv, "ComixiumCollector", Site.originRules) { _, message, _, isMainFrame, reply ->
                 if (!isMainFrame) return@addWebMessageListener
                 val data = message.data ?: return@addWebMessageListener
                 if (data.startsWith("{\"type\":\"hello\"")) {
@@ -192,6 +200,7 @@ class PageCollector(
         }
         wv.webViewClient = Client(injectManually = !WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT))
         host.addView(wv)
+        rules = Site.originRules
         return wv
     }
 

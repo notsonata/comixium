@@ -152,7 +152,7 @@ class SpiceMode(private val app: Context, private val prefs: SharedPreferences) 
     private fun copyMainSession() {
         val spice = profile()?.cookieManager ?: return
         val main = CookieManager.getInstance()
-        for (d in Site.DOMAINS) {
+        for (d in Site.known) {
             val url = "https://$d"
             main.getCookie(url)?.split(';')?.map { it.trim() }?.filter { it.contains('=') }?.forEach { c ->
                 spice.setCookie(url, "$c; Path=/; Secure")
@@ -243,8 +243,10 @@ class SpiceMode(private val app: Context, private val prefs: SharedPreferences) 
 
     private val userAgent by lazy { runCatching { WebSettings.getDefaultUserAgent(app) }.getOrDefault("Mozilla/5.0 (Linux; Android)") }
 
-    private fun fetchCover(slug: String, url: String) {
-        if (!url.startsWith("https://")) return
+    private fun fetchCover(slug: String, cover: String) {
+        if (!cover.startsWith("https://")) return
+        // On the domain in use (the page may have been on one comix has since left).
+        val url = if (Site.isSiteUrl(cover)) Site.swapDomain(cover, Site.current) else cover
         val file = store.coverFile(slug)
         if (file.isFile) return
         // Covers are on comix itself, behind its Cloudflare check: with the spice profile's cookies.

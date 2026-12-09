@@ -34,6 +34,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.notsonata.comixium.ui.theme.LocalComixColors
+import com.notsonata.comixium.web.DomainList
 import com.notsonata.comixium.web.Site
 import com.notsonata.comixium.web.WebEngine
 import com.notsonata.comixium.web.WebError
@@ -79,8 +80,8 @@ fun WebTabView(tab: WebTab, engine: WebEngine, modifier: Modifier = Modifier, vi
                 error = err,
                 online = engine.isOnline(),
                 onRetry = tab::reload,
-                otherDomain = Site.DOMAINS.firstOrNull { it != Site.hostOf(err.url) },
-                onTryDomain = { d -> tab.loadUrl(Site.swapDomain(err.url, d)) },
+                otherDomain = DomainList.next(Site.domainOf(Site.hostOf(err.url)).orEmpty(), engine.domains.active, emptySet()),
+                onTryDomain = { d -> engine.useForNow(d); tab.loadUrl(Site.swapDomain(err.url, d)) },
                 onDownloads = onDownloads,
             )
         }

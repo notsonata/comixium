@@ -138,12 +138,60 @@ class WebTab(
 
     fun loadPath(path: String) {
         error = null
-        webView.loadUrl(Site.url(engine.domain, path))
+        requested = path
+        go(Site.url(engine.domain, path))
     }
 
     fun loadUrl(url: String) {
         error = null
-        webView.loadUrl(url)
+        if (Site.isSiteUrl(url)) requested = Site.pathOf(url)
+        go(url)
+    }
+
+    /** The last page [Client.onPageStarted] sent to the domain in use, and when (it does it once). */
+    private var guarded: String? = null
+    private var guardedAt = 0L
+
+    /** The site page this tab was last told to open (where it goes when its domain changes under it). */
+    private var requested: String? = null
+    /** Counts loads, so one waiting for the site's data is dropped when a newer one comes. */
+    private var loads = 0
+
+    /**
+     * Loads [url]. A site page waits until the site's data is on its domain (see SiteDataMover):
+     * otherwise the site would start there without the settings and history it keeps.
+     */
+    private fun go(url: String) {
+        val n = ++loads
+        val domain = Site.domainOf(Site.hostOf(url))
+        if (domain == null) {
+            webView.loadUrl(url)
+            return
+        }
+        engine.siteData.whenOn(profile, domain) {
+            if (!created || n != loads) return@whenOn
+            refreshRules()
+            webView.loadUrl(url)
+        }
+    }
+
+    /** [url] on the domain the app uses now, if it's a site page on another one. */
+    private fun onCurrentDomain(url: String): String =
+        if (Site.isSiteUrl(url) && Site.domainOf(Site.hostOf(url)) != engine.domain) Site.swapDomain(url, engine.domain) else url
+
+    /** The same page on [domain] (the app moved there). Tabs not shown yet open there anyway. */
+    fun moveTo(domain: String) {
+        if (!created) return
+        val u = url
+        val path = when {
+            u != null && Site.isSiteUrl(u) && !Site.isMovePage(u) -> Site.pathOf(u)
+            else -> requested ?: startPath ?: return
+        }
+        // The pages behind it are on the old domain.
+        clearHistoryOnLoad = true
+        error = null
+        requested = path
+        go(Site.url(domain, path))
     }
 
     /** Opens [path] fresh and runs a page-script helper (e.g. openSettings) once it has loaded. */
@@ -184,7 +232,13 @@ class WebTab(
     fun reload() {
         val failed = error
         error = null
-        if (failed != null) webView.loadUrl(failed.url) else webView.reload()
+        val here = url
+        when {
+            failed != null -> go(onCurrentDomain(failed.url))
+            // A page left on a domain the app has since moved from.
+            here != null && onCurrentDomain(here) != here -> go(onCurrentDomain(here))
+            else -> webView.reload()
+        }
     }
 
     /** Back inside the page: closes a site dialog first, then goes to the previous page (see [BackStack]). */
@@ -318,19 +372,39 @@ class WebTab(
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
 
         val documentStart = WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
-        if (documentStart) {
-            WebViewCompat.addDocumentStartJavaScript(wv, engine.pageScriptFor(spice), Site.ORIGIN_RULES)
-        }
-        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
-            WebViewCompat.addWebMessageListener(wv, "ComixiumNative", Site.ORIGIN_RULES) { _, message, _, isMainFrame, _ ->
-                if (isMainFrame) message.data?.let(::onMessage)
-            }
-        }
+        pageScript = null
+        rules = emptySet()
+        register(wv)
 
         wv.webViewClient = Client(injectManually = !documentStart)
         wv.webChromeClient = Chrome()
         webView = wv
         container.addView(wv)
+    }
+
+    /** The domains the page script and its messages were allowed on (see [Site.originRules]). */
+    private var rules: Set<String> = emptySet()
+    private var pageScript: androidx.webkit.ScriptHandler? = null
+
+    /** Lets the page script and its messages onto the domains the app knows now. */
+    private fun register(wv: WebView) {
+        val now = Site.originRules
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+            pageScript?.remove()
+            pageScript = WebViewCompat.addDocumentStartJavaScript(wv, engine.pageScriptFor(spice), now)
+        }
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+            if (rules.isNotEmpty()) WebViewCompat.removeWebMessageListener(wv, "ComixiumNative")
+            WebViewCompat.addWebMessageListener(wv, "ComixiumNative", now) { _, message, _, isMainFrame, _ ->
+                if (isMainFrame) message.data?.let(::onMessage)
+            }
+        }
+        rules = now
+    }
+
+    /** comix added a domain since this tab was made: its pages get the page script too. */
+    private fun refreshRules() {
+        if (Site.originRules != rules) runCatching { register(webView) }
     }
 
     private fun onMessage(json: String) {
@@ -454,7 +528,7 @@ class WebTab(
         webView.destroy()
         installWebView()
         generation++
-        if (last != null) webView.loadUrl(last) else startPath?.let(::loadPath)
+        if (last != null) go(onCurrentDomain(last)) else startPath?.let(::loadPath)
     }
 
     private fun openExternal(url: String) {
@@ -499,6 +573,18 @@ class WebTab(
 
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
             val target = request.url.toString()
+            // A link to the site on another of its domains (an announcement, a shared link): opened on
+            // the one in use, where the site's data is.
+            if (request.isForMainFrame && onCurrentDomain(target) != target && !Site.isMovePage(target)) {
+                val to = Site.domainOf(Site.hostOf(target))
+                // The site itself sending its pages to another domain it uses: go along (for this session),
+                // with the site's data. To one it has left: let it (sending it back would go round).
+                if (!request.isRedirect || to in Site.active) {
+                    if (request.isRedirect) engine.useForNow(to)
+                    main.post { loadUrl(onCurrentDomain(target)) }
+                    return true
+                }
+            }
             return when (val action = LinkPolicy.decide(target, request.hasGesture(), request.isForMainFrame, engine.adBlocker)) {
                 LinkAction.Internal -> false
                 is LinkAction.External -> { openExternal(action.url); true }
@@ -527,6 +613,15 @@ class WebTab(
 
         override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
             loading = true
+            // Back or Forward to a page from before the app moved to another domain: that page on this one.
+            val here = onCurrentDomain(url)
+            if (here != url && !Site.isMovePage(url) && !(here == guarded && System.currentTimeMillis() - guardedAt < GUARD_MS)) {
+                guarded = here
+                guardedAt = System.currentTimeMillis()
+                view.stopLoading()
+                main.post { loadUrl(here) }
+                return
+            }
             if (injectManually && Site.isSiteUrl(url)) view.evaluateJavascript(engine.pageScriptFor(spice), null)
         }
 
@@ -549,6 +644,8 @@ class WebTab(
 
         override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
             this@WebTab.url = url
+            // comix sent the page to its "we're moving" page: it's leaving this domain.
+            if (Site.isMovePage(url)) main.post { engine.onMovePage(this@WebTab, url) }
             if (reopened != null && ChapterLink.parse(Site.pathOnly(url))?.path != reopened) reopened = null
             canGoBack = backTarget() >= 0
             isReader = Site.isReaderUrl(url)
@@ -569,7 +666,7 @@ class WebTab(
             }
             if (!request.isForMainFrame) return
             view.alpha = 1f
-            if (code in UNREACHABLE && tryFallback(view, failedUrl)) return
+            if (code in UNREACHABLE && tryFallback(failedUrl)) return
             error = WebError(failedUrl, code, desc)
             loading = false
             container.isRefreshing = false
@@ -581,7 +678,7 @@ class WebTab(
             // 403/503 are usually Cloudflare challenges that resolve themselves; 52x means the origin is down.
             if (status in 520..526 || status == 502 || status == 504) {
                 val failedUrl = request.url.toString()
-                if (tryFallback(view, failedUrl)) return
+                if (tryFallback(failedUrl)) return
                 error = WebError(failedUrl, status, response.reasonPhrase ?: "HTTP $status", isHttp = true)
             }
         }
@@ -610,11 +707,10 @@ class WebTab(
             return true
         }
 
-        private fun tryFallback(view: WebView, failedUrl: String): Boolean {
-            val host = Site.hostOf(failedUrl) ?: return false
-            val failedDomain = Site.DOMAINS.firstOrNull { host == it || host.endsWith(".$it") } ?: return false
+        private fun tryFallback(failedUrl: String): Boolean {
+            val failedDomain = Site.domainOf(Site.hostOf(failedUrl)) ?: return false
             val next = engine.fallbackFrom(failedDomain) ?: return false
-            view.loadUrl(Site.swapDomain(failedUrl, next))
+            main.post { loadUrl(Site.swapDomain(failedUrl, next)) }
             return true
         }
 
@@ -644,6 +740,8 @@ class WebTab(
         private const val ERROR_UNKNOWN = -1
         /** How long Back waits for the page to get ready (prepareBack) before going anyway. */
         private const val BACK_WAIT_MS = 250L
+        /** A page sent to the domain in use again this soon is let through (the site sends it back). */
+        private const val GUARD_MS = 10_000L
         /** Errors that mean no connection (no route, no DNS answer, nothing answering). */
         private val NO_CONNECTION = setOf(
             WebViewClient.ERROR_HOST_LOOKUP,

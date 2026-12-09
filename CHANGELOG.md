@@ -4,6 +4,16 @@ Each section becomes the notes of the GitHub release for that version.
 
 ## 2.0.1
 
+Domains:
+
+- comix keeps moving to new domains as old ones are taken down. The app now reads comix's own list at mycomix.info (at launch, at most twice a day) instead of knowing only comix.ws and comix.to
+- Settings → Domain lists comix's current domains (comix.li, comix.st and comix.ws today) with whether each one answers and how fast, to pick one that works on your connection
+- When comix drops the domain in use from its list, or sends its pages to its "We're moving" page (comix.to does now), the app moves to another one by itself and says so
+- The site's data comes along on every switch, picked or automatic: settings, content filter, search history, recently viewed, reader and scanlator choices, in the app's pages and in spice mode's. Signed out, nothing has to be set again. A domain that has data of its own gets the data from the one being left
+- The login cookies come along too when the new domain has no login of its own; comix may still ask to log in again there
+- If every known domain is down, the app checks mycomix.info for a new one; the error page offers comix's next domain
+- Links to any comix domain open in the app, on the domain in use
+
 Reader:
 
 - Next and Prev chapter open the new chapter at the top. Signed in, the site waits for the account's saved page in that chapter before scrolling up, so the new chapter could show from the middle (and stay there if that request failed)

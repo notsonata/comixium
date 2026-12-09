@@ -29,7 +29,10 @@ class BackgroundCheck : JobService() {
             try {
                 val engine = app.engine
                 if (app.alerts.enabled && engine.lastSignedIn && Notify.allowed(this@BackgroundCheck)) {
-                    runCatching { Notify.chapters(this@BackgroundCheck, app.alerts.check(engine.domain)) }
+                    runCatching {
+                        engine.siteData.awaitOn(null, engine.domain)
+                        Notify.chapters(this@BackgroundCheck, app.alerts.check(engine.domain))
+                    }
                 }
                 if (app.updater.checkEnabled) {
                     runCatching { app.updater.check() }.getOrNull()?.let { r ->
