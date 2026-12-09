@@ -126,27 +126,18 @@ data class DomainChoices(
     val checking: Boolean = false,
 )
 
-/** comix's domains to choose from, each with whether it answers. */
+/** comix's domains to choose from, each with whether it answers (More's DOMAIN section). */
 @Composable
 internal fun DomainPicker(choices: DomainChoices, onDomain: (String) -> Unit, onCheck: () -> Unit) {
     val c = LocalComixColors.current
     val small = TextStyle(fontFamily = Poppins, fontSize = 12.sp)
-    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconBadge(Lucide.Globe, c.text2)
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text("Domain", style = TextStyle(fontFamily = Poppins, fontSize = 14.sp, fontWeight = FontWeight.Medium), color = c.textEmphasis)
-                Text("The ones comix lists at mycomix.info. Your settings and history come along when you switch.", style = small, color = c.text3)
-            }
-        }
-        Spacer(Modifier.height(6.dp))
+    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         choices.active.forEach { d ->
             val on = d == choices.current
             val pick = { if (!on) onDomain(d) }
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(onClick = pick)
-                    .semantics { role = Role.RadioButton; selected = on }.heightIn(min = 44.dp).padding(start = 32.dp, end = 4.dp),
+                Modifier.fillMaxWidth().clickable(onClick = pick)
+                    .semantics { role = Role.RadioButton; selected = on }.heightIn(min = 44.dp).padding(start = 4.dp, end = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 RadioButton(selected = on, onClick = pick, colors = RadioButtonDefaults.colors(selectedColor = c.accent, unselectedColor = c.text3))
@@ -160,7 +151,7 @@ internal fun DomainPicker(choices: DomainChoices, onDomain: (String) -> Unit, on
             }
         }
         Row(
-            Modifier.padding(start = 44.dp, top = 2.dp).clip(RoundedCornerShape(6.dp))
+            Modifier.padding(start = 12.dp, top = 2.dp).clip(RoundedCornerShape(6.dp))
                 .clickable(enabled = !choices.checking, onClick = onCheck).padding(horizontal = 4.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -170,8 +161,9 @@ internal fun DomainPicker(choices: DomainChoices, onDomain: (String) -> Unit, on
             Text(if (choices.checking) "Checking mycomix.info…" else "Check again · $listAge", style = small, color = c.text3)
         }
         Text(
-            "comix may ask you to log in again on a domain you haven't used.",
-            Modifier.padding(start = 48.dp, top = 2.dp),
+            "The ones comix lists at mycomix.info. Your settings and history come along when you switch, " +
+                "though comix may ask you to log in again on a domain you haven't used.",
+            Modifier.padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 8.dp),
             style = small, color = c.text3,
         )
     }

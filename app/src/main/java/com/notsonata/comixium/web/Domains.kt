@@ -108,8 +108,13 @@ class Domains(private val app: Context, private val prefs: SharedPreferences) {
         refresh(maxAgeMs = 0)
     }
 
-    /** Tries every domain on the list, for the picker. */
-    fun probe() {
+    private var probedAt = 0L
+
+    /** Tries every domain on the list, for the picker, unless that was done less than [maxAgeMs] ago. */
+    fun probe(maxAgeMs: Long = 0L) {
+        val now = System.currentTimeMillis()
+        if (maxAgeMs > 0 && now - probedAt < maxAgeMs && reach.keys == active.toSet()) return
+        probedAt = now
         val list = active
         reach = list.associateWith { Reach.Checking }
         list.forEach { d ->

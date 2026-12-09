@@ -368,9 +368,9 @@ class WebEngine(private val app: Application) {
     }
 
     /** For the picker: reads comix's list again if it's a few minutes old, and tries each domain. */
-    fun checkDomains() {
-        domains.refresh(maxAgeMs = 5 * 60 * 1000L)
-        domains.probe()
+    fun checkDomains(force: Boolean = false) {
+        domains.refresh(maxAgeMs = if (force) 0L else 5 * 60 * 1000L)
+        domains.probe(maxAgeMs = if (force) 0L else 60 * 1000L)
     }
 
     /** comix's list changed: if the domain in use is no longer on it, move to one that is. */

@@ -9,7 +9,7 @@ Everything Comixium adds on top of comix. The short version is in the [README](.
 - Pages switch at once to a skeleton while they load, and pages seen in the last few minutes open instantly, Back included
 - Pull to refresh, proper offline and site-down screens
 - Follows comix to its current domains: reads comix's list at mycomix.info, moves on by itself when the domain in use is dropped, sends visitors to comix's "We're moving" page, or can't be reached
-- Settings → Domain: pick one of comix's domains, with whether each answers and how fast
+- More → Domain: pick one of comix's domains, with whether each answers and how fast
 - The site's data (settings, content filter, search history, recently viewed, reader and scanlator choices) comes along on every domain switch, in the app's pages and spice mode's; the login cookies too when the new domain has none of its own
 
 ## Reader
@@ -40,6 +40,7 @@ Everything Comixium adds on top of comix. The short version is in the [README](.
 
 - Download one chapter from the button beside it, or many from a series page's Download button: unread, all, or from a chapter; any number of them; from the scanlators you prefer, one version per chapter
 - Downloaded chapters open in the usual reader, comments included, with no connection; find them in Library → Downloaded
+- They also open while comix is down or in maintenance: the app takes that like no connection, reopens a downloaded chapter from the phone and hides the site's error messages
 - Optionally delete chapters once read, or only download on Wi-Fi
 - Downloading doesn't count as reading: reading progress and history on comix stay as they were
 

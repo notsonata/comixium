@@ -21,6 +21,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -58,6 +59,11 @@ fun MoreScreen(
     onSiteSettings: () -> Unit,
     onSettings: () -> Unit,
     onDownloads: () -> Unit = {},
+    /** comix's domains to pick from; null leaves the section out. */
+    domains: DomainChoices? = null,
+    onDomain: (String) -> Unit = {},
+    /** Reads comix's list again and tries each domain: [force] from Check again, not when More opens. */
+    onCheckDomains: (force: Boolean) -> Unit = {},
     scroll: ScrollState = rememberScrollState(),
     version: String = BuildConfig.VERSION_NAME,
     /** A newer version to offer ("1.10.1"), or null. */
@@ -106,6 +112,12 @@ fun MoreScreen(
         if (spice != null) SpiceMoreSection(spice, onSpiceToggle, onSpiceSettings)
         Section("OFFLINE") {
             LinkRow(Lucide.Download, "Downloads", subtitle = "Downloading, and download settings", onClick = onDownloads)
+        }
+        if (domains != null) {
+            Section("DOMAIN") {
+                LaunchedEffect(Unit) { onCheckDomains(false) }
+                DomainPicker(domains, onDomain) { onCheckDomains(true) }
+            }
         }
         SectionLabel("BROWSE", Modifier.padding(start = 4.dp, top = 16.dp, bottom = 8.dp))
         BrowseGrid(onOpen)

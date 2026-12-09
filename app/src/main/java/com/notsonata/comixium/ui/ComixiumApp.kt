@@ -488,18 +488,12 @@ private fun AppContent(engine: WebEngine, spiceSettings: Boolean, setSpiceSettin
                     SettingsScreen(
                         reader = engine.reader,
                         app = engine.appPrefs,
-                        domains = DomainChoices(
-                            engine.domain, engine.domains.active, engine.domains.reach,
-                            engine.domains.checkedAt, engine.domains.checking,
-                        ),
                         adBlockOn = engine.adBlockEnabled,
                         cacheSize = cacheSize,
                         clearing = clearing,
                         onPagePrefsChanged = engine::pushPagePrefs,
                         onMobileOptimizations = engine::setMobileOptimizations,
                         onAdBlock = engine::updateAdBlock,
-                        onDomain = engine::switchDomain,
-                        onCheckDomains = engine::checkDomains,
                         background = {
                             val app = LocalContext.current.applicationContext as ComixiumApplication
                             NotificationSettings(app.alerts, onChanged = app::syncBackground)
@@ -528,6 +522,12 @@ private fun AppContent(engine: WebEngine, spiceSettings: Boolean, setSpiceSettin
                         onSiteSettings = ::openSiteSettings,
                         onSettings = { settingsOpen = true },
                         onDownloads = { openDownloads() },
+                        domains = DomainChoices(
+                            engine.domain, engine.domains.active, engine.domains.reach,
+                            engine.domains.checkedAt, engine.domains.checking,
+                        ),
+                        onDomain = engine::switchDomain,
+                        onCheckDomains = engine::checkDomains,
                         scroll = moreScroll,
                         update = updater?.available?.version,
                         onUpdate = { updater?.prompt = true },

@@ -1680,7 +1680,8 @@
   // --- Offline: the site says "Http Error" for every request that gets no answer --------------
   // Signed in, a downloaded chapter read offline asks the account API over and over (state,
   // follows, progress), each failure a toast. While the app (or the browser) says the phone is
-  // offline, those toasts are hidden; the site keeps the reading progress and sends it once online.
+  // offline, or comix answered that it's down, its error toasts are hidden (CSS: those marked here,
+  // and any .toast--error); the site keeps the reading progress and sends it once online.
   var appOffline = false;
   var NET_ERROR = /^\s*http error\s*$/i;
   function markToast(t) {
