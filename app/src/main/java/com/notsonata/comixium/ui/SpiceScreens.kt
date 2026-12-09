@@ -289,8 +289,11 @@ fun SpiceSettingsScreen(spice: SpiceMode, canLock: Boolean, backup: SpiceBackupU
             LinkRow(Lucide.Trash, "Clear spice data", subtitle = "Saved titles, history, progress, and spice mode's login and site data", danger = true, chevron = false) {
                 confirm = Confirm(
                     "Clear spice data?",
-                    "Saved titles, history and reading progress are deleted from this phone, and spice mode is signed out of comix. Spice downloads stay (Library → Downloaded, in spice mode). This can't be undone.",
+                    "Saved titles, history and reading progress are deleted from this phone, and spice mode is signed out of comix. " +
+                        "Spice downloads stay (Library → Downloaded, in spice mode). This can't be undone" +
+                        (if (backup?.folder != null) "; a spice backup can bring them back." else "."),
                     "Clear",
+                    slide = "Slide to clear",
                 ) { spice.clearAll(); onCleared() }
             }
         }
@@ -319,7 +322,10 @@ fun SpiceSettingsScreen(spice: SpiceMode, canLock: Boolean, backup: SpiceBackupU
         )
     }
 
-    confirm?.let { cf ->
+    confirm?.takeIf { it.slide != null }?.let { cf ->
+        EraseDialog(cf.title, cf.text, cf.slide!!, onConfirm = cf.action, onDismiss = { confirm = null })
+    }
+    confirm?.takeIf { it.slide == null }?.let { cf ->
         AlertDialog(
             onDismissRequest = { confirm = null },
             containerColor = c.surface,
@@ -331,7 +337,8 @@ fun SpiceSettingsScreen(spice: SpiceMode, canLock: Boolean, backup: SpiceBackupU
     }
 }
 
-private class Confirm(val title: String, val text: String, val button: String, val action: () -> Unit)
+/** A question before an action; with [slide], erasing: confirmed with a slider ([EraseDialog]). */
+private class Confirm(val title: String, val text: String, val button: String, val slide: String? = null, val action: () -> Unit)
 
 /** Changing who spice mode is on comix, after saying what that means. */
 private fun pickAccount(spice: SpiceMode, a: SpiceMode.Account, ask: (Confirm) -> Unit) {
