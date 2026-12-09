@@ -80,9 +80,13 @@ class ReaderPrefs(private val prefs: SharedPreferences) {
     var preferredGroups by mutableStateOf(loadGroups())
         private set
 
-    fun preferredGroup(seriesSlug: String): String = preferredGroups[seriesKey(seriesSlug)].orEmpty()
+    /**
+     * The group preferred in a series, or "" (the lock or neither was chosen there, or nothing yet:
+     * then the page prefers the group of the chapter open, see comixium.js "Prefer scanlator").
+     */
+    fun preferredGroup(seriesSlug: String): String = preferredGroups[seriesKey(seriesSlug)]?.takeIf { it !in NOT_GROUPS }.orEmpty()
 
-    /** Sets (or with a blank [group], clears) the group preferred in a series. */
+    /** Sets (or with a blank [group], clears) the group preferred in a series; [LOCK] or [NONE] turn preferring off there. */
     fun setPreferredGroup(seriesSlug: String, group: String) {
         val key = seriesKey(seriesSlug)
         if (key.isEmpty()) return
@@ -164,6 +168,10 @@ class ReaderPrefs(private val prefs: SharedPreferences) {
         )
         private val CONTROL_IDS = CONTROL_ITEMS.map { it.first }.toSet()
         private const val KEY_GROUPS = "reader_prefer_groups"
+        /** A series where the site's "Lock to this group" was chosen instead, and one with neither. */
+        const val LOCK = "=lock"
+        const val NONE = "=none"
+        private val NOT_GROUPS = setOf(LOCK, NONE)
         private const val MAX_GROUP_LENGTH = 120
 
         /** "9nej6-return-of-the-blossoming-blade" -> "9nej6" (the name part can change; the id doesn't). */

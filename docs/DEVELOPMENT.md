@@ -153,6 +153,16 @@ part; set from the reader settings' Chapters section):
    reload. A button the site disabled is enabled when there's a pick.
 4. The choice is in the reader settings' Chapters section and in the reader's chapter list, under
    the site's "Lock to this group" (`.cx-chaplist-prefer` after `.rpage-chaplist__lock`).
+5. Preferring is the default: a series with no entry gets the group of the chapter open as soon as
+   it's known (`autoPrefer`). Turning it off stores `=lock` (the site's lock for that series), and
+   turning the lock off too `=none` (`ReaderPrefs.LOCK`/`NONE`, never a group). The site reads its
+   lock (`rpage.lockGroup`) from page storage as its reader mounts, so the page script sets it for
+   the series on every address change, before the reader draws (`seriesLock`).
+
+**Sheets.** With mobile optimizations, small dialogs are bottom sheets and comments a drawer, pulled
+down to close. The touchmove listener that can cancel the scroll is on the sheets only (`armSheets`):
+on the document it made every scroll wait for the page script. While pulled, a sheet is its own
+layer (`will-change: transform`; the open comments drawer always) and moves once a frame.
 
 ### Notifications and updates
 

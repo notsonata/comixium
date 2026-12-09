@@ -590,11 +590,14 @@
 
   // --- Prefer scanlator -------------------------------------------------------------------
   // Per series, a preferred group: Prev and Next open its version of the chapter, or the most liked
-  // version when it has none. The app looks the versions up (the series page's chapter search, in a
-  // hidden page) and sends where each button goes (setChapterChoice); until then, or without a
-  // preference, the site's own Prev and Next work as usual. Going there loads the page anew,
-  // replacing this one in history as the site's own chapter switch does.
+  // version when it has none. It's the default: a series read for the first time prefers the group
+  // of the chapter open. Turning it off picks the site's "Lock to this group" for that series
+  // (LOCK), and turning that off too, neither (NONE). The app looks the versions up (the series
+  // page's chapter search, in a hidden page) and sends where each button goes (setChapterChoice);
+  // until then, or with the lock, the site's own Prev and Next work as usual. Going there loads the
+  // page anew, replacing this one in history as the site's own chapter switch does.
   var choice = null, asked = '';
+  var LOCK = '=lock', NONE = '=none';
   function readerPath() {
     var m = /^\/title\/[^/]+\/\d+-chapter-[^/?#]+/.exec(location.pathname);
     return m ? m[0] : '';
@@ -603,10 +606,32 @@
     var m = /^\/title\/([^/-]+)/.exec(location.pathname);
     return m ? m[1] : '';
   }
-  function preferredGroup() {
+  /** The series' choice: a group, LOCK, NONE, or '' (not chosen yet: prefer, once the group is known). */
+  function seriesChoice() {
     var id = seriesId();
     return (id && prefs.preferGroups && prefs.preferGroups[id]) || '';
   }
+  function preferredGroup() {
+    var v = seriesChoice();
+    return v === LOCK || v === NONE ? '' : v;
+  }
+  // The site reads its lock from page storage as its reader opens: set it for the series first.
+  var lockSet = '';
+  function seriesLock() {
+    var id = seriesId();
+    if (!id) return;
+    var want = seriesChoice() === LOCK ? '1' : '0';
+    if (lockSet === id + want) return;
+    lockSet = id + want;
+    try { if (localStorage.getItem('rpage.lockGroup') !== want) localStorage.setItem('rpage.lockGroup', want); } catch (e) { /* private mode */ }
+  }
+  /** A series read for the first time prefers the group of the chapter open. */
+  function autoPrefer() {
+    if (seriesChoice() || !readerPath()) return;
+    var g = currentGroup();
+    if (g) setPreferred(g);
+  }
+  seriesLock();
   function sameGroup(a, b) { return String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase(); }
   function isOnline() { return !appOffline && navigator.onLine !== false; }
   function choiceHere() { return choice && choice.path === readerPath() ? choice : null; }
@@ -614,7 +639,7 @@
   function askChoice(always) {
     var p = readerPath();
     if (!p || !isReader() || !isOnline() || choiceHere() || asked === p) return;
-    if (!always && !preferredGroup()) return;
+    if (!always && !preferredGroup() && seriesChoice()) return;
     asked = p;
     post({ t: 'chapterChoice', path: p });
   }
@@ -634,6 +659,7 @@
     for (var k in prefs.preferGroups) map[k] = prefs.preferGroups[k];
     if (group) map[id] = group; else delete map[id];
     window.__comixium.setPrefs({ preferGroups: map });
+    seriesLock();
     post({ t: 'pref', key: 'preferGroup', value: { series: id, group: group || '' } });
     asked = '';
     askChoice(true);
@@ -643,14 +669,16 @@
   function siteLockInput() {
     return document.querySelector('.rpage-modal--chaplist .rpage-chaplist__lock:not(.cx-chaplist-prefer) input');
   }
-  function siteLockOff() {
-    try { localStorage.setItem('rpage.lockGroup', '0'); } catch (e) { /* private mode */ }
+  /** Makes the site's lock checkbox (and its state) [on]. */
+  function siteLock(on) {
+    try { localStorage.setItem('rpage.lockGroup', on ? '1' : '0'); } catch (e) { /* private mode */ }
     var input = siteLockInput();
-    if (input && input.checked) input.click();
+    if (input && input.checked !== on) input.click();
   }
-  /** Prefer this chapter's group, or stop preferring. */
+  function siteLockOff() { siteLock(false); }
+  /** Prefer this chapter's group, or stop preferring (back to the site's lock, for this series). */
   function togglePrefer() {
-    if (preferredGroup()) { setPreferred(''); return; }
+    if (preferredGroup()) { setPreferred(LOCK); siteLock(true); return; }
     var g = currentGroup();
     if (!g) return;
     setPreferred(g);
@@ -661,7 +689,10 @@
     if (!lock) return;
     setTimeout(function () {
       var input = siteLockInput();
-      if (input && input.checked && preferredGroup()) setPreferred('');
+      if (!input) return;
+      // The lock, for this series: instead of preferring. Off as well: neither.
+      if (input.checked) { if (seriesChoice() !== LOCK) setPreferred(LOCK); }
+      else if (seriesChoice() === LOCK) setPreferred(NONE);
     }, 0);
   }, true);
   var CHECK_11 = '<svg viewBox="0 0 24 24" width="11" height="11" aria-hidden="true"><path d="M20 6 9 17l-5-5" fill="none" ' +
@@ -711,7 +742,7 @@
     setAttr(row, 'aria-checked', pref ? 'true' : 'false');
     row.classList.toggle('is-disabled', !pref && !cur);
     var hint = row.querySelector('.cx-prefer-hint');
-    var text = pref ? pref + ": Prev and Next open its version of each chapter, or the most liked one when it has none"
+    var text = pref ? pref + ": Prev and Next open its version of each chapter, or the most liked one when it has none. Off: Lock to this group"
       : cur ? "Prev and Next open this chapter's group (" + cur + ") when it has the chapter, else the most liked version. Turns off Lock to this group"
         : (isOnline() ? 'Finding this chapter\'s group…' : 'Offline: the site picks');
     if (hint && hint.textContent !== text) hint.textContent = text;
@@ -788,9 +819,11 @@
     return 'Ch. ' + pick.number + (pick.group ? ' · ' + pick.group : '') + (pick.how === 'liked' ? ' (most liked)' : '');
   }
   function preferScanlator() {
+    seriesLock();
     if (!isReader()) return;
     dropStartPage();
     askChoice(false);
+    autoPrefer();
     chapterListPrefer();
     // The site disables Prev or Next when the locked group has no chapter there; another group may.
     var btns = document.querySelectorAll('.rpage-floatctl__btn, .rpage-chap-ending__nav-btn');
@@ -822,10 +855,23 @@
   }
 
   // --- Bottom sheets and the comments drawer: swipe down to close (mobile optimizations) -------
-  var drag = null;
+  // The pull is followed on the sheets themselves: a touchmove listener that may stop a scroll makes
+  // every scroll under it wait for this script, so there is none on the page, only on the sheets.
+  // While pulled, a sheet is its own layer (will-change) and moves at most once a frame, so it
+  // isn't repainted (the comments drawer has a thousand elements and a wide shadow).
+  var drag = null, dragFrame = 0;
+  var SHEETS = '.minidlg__panel, .rpage-cmpanel';
   function sheetFor(t) {
     if (!prefs.mobile || !t || !t.closest) return null;
     return t.closest('.minidlg__panel') || t.closest('.rpage-cmpanel.is-open');
+  }
+  function armSheets() {
+    var list = document.querySelectorAll(SHEETS);
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].__cxArmed) continue;
+      list[i].__cxArmed = true;
+      list[i].addEventListener('touchmove', sheetMove, { passive: false });
+    }
   }
   function scrollerIn(el, sheet) {
     for (var n = el; n && n !== sheet.parentElement; n = n.parentElement) {
@@ -838,10 +884,15 @@
   }
   document.addEventListener('touchstart', function (e) {
     var sheet = e.touches.length === 1 ? sheetFor(e.target) : null;
+    if (sheet && !sheet.__cxArmed) armSheets(); // normally armed as it opens; else from the next touch
     drag = sheet ? { sheet: sheet, x0: e.touches[0].clientX, y0: e.touches[0].clientY, t0: Date.now(), dy: 0,
       active: false, done: false, scroller: scrollerIn(e.target, sheet) } : null;
   }, { passive: true });
-  document.addEventListener('touchmove', function (e) {
+  function placeSheet() {
+    dragFrame = 0;
+    if (drag && drag.active) drag.sheet.style.transform = 'translateY(' + drag.dy + 'px)';
+  }
+  function sheetMove(e) {
     if (!drag || drag.done) return;
     var t = e.touches[0];
     var dy = t.clientY - drag.y0, dx = t.clientX - drag.x0;
@@ -853,15 +904,17 @@
       drag.y0 = t.clientY;
       drag.t0 = Date.now();
       drag.sheet.style.transition = 'none';
+      drag.sheet.style.willChange = 'transform';
       dy = 0;
     }
     drag.dy = Math.max(0, dy);
-    drag.sheet.style.transform = 'translateY(' + drag.dy + 'px)';
+    if (!dragFrame) dragFrame = requestAnimationFrame(placeSheet);
     e.preventDefault();
-  }, { passive: false });
-  document.addEventListener('touchend', function () {
+  }
+  function sheetRelease() {
     var d = drag;
     drag = null;
+    if (dragFrame) { cancelAnimationFrame(dragFrame); dragFrame = 0; }
     if (!d || !d.active) return;
     var h = d.sheet.getBoundingClientRect().height || 1;
     var speed = d.dy / Math.max(1, Date.now() - d.t0);
@@ -870,13 +923,15 @@
       d.sheet.style.transform = 'translateY(100%)';
       setTimeout(function () {
         window.__comixium.closeDialog();
-        setTimeout(function () { d.sheet.style.transform = ''; d.sheet.style.transition = ''; }, 300);
+        setTimeout(function () { d.sheet.style.transform = ''; d.sheet.style.transition = ''; d.sheet.style.willChange = ''; }, 300);
       }, 170);
     } else {
       d.sheet.style.transform = '';
-      setTimeout(function () { d.sheet.style.transition = ''; }, 200);
+      setTimeout(function () { d.sheet.style.transition = ''; d.sheet.style.willChange = ''; }, 200);
     }
-  }, { passive: true });
+  }
+  document.addEventListener('touchend', sheetRelease, { passive: true });
+  document.addEventListener('touchcancel', sheetRelease, { passive: true });
 
   // --- Reading position guard (long strip) -----------------------------------------------------
   // Keeps the page you're reading in place if the reader moves without you touching it (content
@@ -1479,6 +1534,7 @@
   var last = '';
   function report() {
     if (!document.documentElement) return;
+    armSheets();
     applyZoom();
     applyControls();
     fixHover();
@@ -1584,6 +1640,7 @@
     history[m] = function () {
       var r = orig.apply(this, arguments);
       chapterStepped();
+      seriesLock(); // before the site draws a reader for the new address
       // The router names each page it shows (history.state.id); kept with the cached page.
       var st = arguments[0], hit = pageCache[location.pathname + location.search];
       if (m === 'replaceState' && hit && st && st.id != null) hit.id = st.id;
@@ -1600,6 +1657,7 @@
   // hasn't is fetched like a link, and the skeleton just shown for it stays.
   var skelBorn = 0;
   window.addEventListener('popstate', function () {
+    seriesLock();
     if (skel && performance.now() - skelBorn > 100) hideSkeleton();
     schedule();
   });
@@ -1740,7 +1798,7 @@
     }
     // Popups opening or closing are reported right away, so Back knows about them immediately.
     if (pageChanged) rememberPage();
-    if (urgent) { readerSettingsSections(); chapterListPrefer(); setTimeout(report, 0); }
+    if (urgent) { armSheets(); readerSettingsSections(); chapterListPrefer(); setTimeout(report, 0); }
     schedule();
   }).observe(document, { childList: true, subtree: true });
   watchRoots();

@@ -35,6 +35,9 @@ Reader:
 
 - Next and Prev chapter open the new chapter at the top. Signed in, the site waits for the account's saved page in that chapter before scrolling up, so the new chapter could show from the middle (and stay there if that request failed)
 - With Prefer scanlator, Next and Prev also start the chosen version at page 1 instead of resuming the page last reached in it
+- Prefer this group is the default instead of the site's "Lock to this group": a series read for the first time prefers the group of the chapter open, so Prev and Next keep to that group and fall back to the most liked version where it has no chapter, instead of stopping. Turning Prefer off in a series uses the lock there (remembered per series); turning the lock off too uses neither
+- Pulling the chapter list, settings and comments sheets down to close follows the finger more smoothly: the comments drawer is no longer repainted on every move (about 95% less drawing work while pulling it), and moves are applied once per frame
+- Scrolling no longer waits on the app's page script anywhere outside those sheets: the listener that lets a sheet be pulled used to sit on the whole page
 
 Series page:
 
