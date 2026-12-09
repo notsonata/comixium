@@ -75,15 +75,19 @@ class BackupFormatTest {
                 BackupFormat.SETTINGS to "{}".toByteArray(),
                 "comix/manga-list.txt" to "https://comix.ws/title/a\n".toByteArray(),
                 "covers/abc.img" to byteArrayOf(1, 2, 3),
+                "comix/history.json" to "[]".toByteArray(),
+                "trackers/myanimelist.xml" to "<x/>".toByteArray(),
+                "trackers/other.exe" to byteArrayOf(9),
                 "../evil" to byteArrayOf(9),
             ),
         )
         val c = BackupFormat.read(ByteArrayInputStream(out.toByteArray()))
         assertNotNull(c)
         assertEquals(m, c!!.manifest)
-        assertEquals(setOf(BackupFormat.SETTINGS, "comix/manga-list.txt", "covers/abc.img"), c.parts.keys)
+        assertEquals(setOf(BackupFormat.SETTINGS, "comix/manga-list.txt", "covers/abc.img", "comix/history.json", "trackers/myanimelist.xml"), c.parts.keys)
         assertEquals(listOf("abc.img"), c.covers.keys.toList())
-        assertEquals(1, c.follows.size)
+        // Only comix's own export counts as the follow list (what its Import takes).
+        assertEquals(listOf("manga-list.txt"), c.follows.keys.toList())
         val names = zipNames(out.toByteArray())
         assertEquals(listOf(BackupFormat.MANIFEST, BackupFormat.README), names.take(2))
         assertTrue(String(zipEntry(out.toByteArray(), BackupFormat.README)!!).contains("manga-list.xml"))

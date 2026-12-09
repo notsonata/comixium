@@ -48,7 +48,8 @@ Everything Comixium adds on top of comix. The short version is in the [README](.
 
 - More → Backup: backups to a folder you pick (they outlive the app), by hand or automatically every 12 hours, day, 3 days or week, keeping the newest 3 to 30
 - Each one has the app's settings and what comix keeps on the phone (settings, search history, recently viewed, reader choices), never the login
-- Signed in, your comix follow list as comix itself exports it (CSV, links, MyAnimeList XML); the last one comix gave is kept, so backups made while comix is down still have it
+- Signed in, your comix follow list as comix itself exports it (CSV, links, MyAnimeList XML), and your whole reading history and library as JSON and CSV; the last ones comix gave are kept, so backups made while comix is down still have them
+- For trackers: each title with its AniList, MyAnimeList, MangaUpdates, MangaDex and MangaBaka ids; spice mode's library and history with chapters read, and a MyAnimeList XML file for a tracker's import (AniList: Settings → Import)
 - Save the follow list to Downloads any time, for comix's Import or another tracker
 - Spice mode's private library, history, progress, covers and settings back up on their own, to the same folder or a separate one
 - Restore from a backup file; Android's own backup leaves out downloads, spice mode and the WebView's data

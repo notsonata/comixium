@@ -196,6 +196,33 @@ private fun AppContent(engine: WebEngine, spiceSettings: Boolean, setSpiceSettin
         webTab(t).let { if (it.isCreated && !it.isAtRoot) it.goRoot() }
     }
 
+    // A page in one tab went to another tab's start page (the reader's Home, the account page's
+    // History): that tab shows instead, at its start, the page goes back to where it was, and Back
+    // returns to it.
+    LaunchedEffect(engine.tabRoot) {
+        val req = engine.tabRoot ?: return@LaunchedEffect
+        engine.tabRoot = null
+        val target = AppTab.entries.firstOrNull { it.startPath != null && Site.samePage(req.path, it.startPath) } ?: return@LaunchedEffect
+        val from = when {
+            req.tab === moreTab -> AppTab.MORE
+            req.tab === downloadedTab -> AppTab.LIBRARY
+            else -> AppTab.entries.firstOrNull { it != AppTab.MORE && webTab(it) === req.tab }
+        } ?: return@LaunchedEffect
+        if (from == target || from != selected) return@LaunchedEffect
+        when {
+            from == AppTab.MORE -> morePageOpen = false
+            req.tab === downloadedTab -> downloadedPageOpen = false
+            !req.tab.handleBack() -> req.tab.goRoot()
+        }
+        searchOpen = false
+        if (target == AppTab.LIBRARY) libraryDownloaded = false
+        returnTo = from
+        returnFrom = target
+        selected = target
+        if (target !in visited) visited += target
+        webTab(target).let { if (it.isCreated && !it.isAtRoot) it.goRoot() }
+    }
+
     // Leaving that tab any other way forgets where Back would have returned.
     LaunchedEffect(selected) {
         if (returnTo != null && selected != returnFrom) returnTo = null

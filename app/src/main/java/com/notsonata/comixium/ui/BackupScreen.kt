@@ -107,7 +107,7 @@ fun BackupScreen(backups: Backups) {
             onRestore = { restore.pick() },
             onSaveFollows = {
                 if (kept == null) Toast.makeText(context, "Sign in to comix, then back up", Toast.LENGTH_SHORT).show()
-                else scope.launch { saveFollowList(context, kept.files, kept.at) }
+                else scope.launch { saveFollowList(context, kept.listFiles, kept.at) }
             },
             dialogs = { restore.Dialogs() },
         ),

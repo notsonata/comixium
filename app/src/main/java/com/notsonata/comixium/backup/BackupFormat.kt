@@ -28,8 +28,10 @@ object BackupFormat {
     const val SITE_DATA = "site-data.json"
     const val SPICE = "spice.json"
     const val COVERS = "covers/"
-    /** comix's own export of the account's follow list, by its format (see [FollowList]). */
+    /** comix's own export of the account's follow list, and its history and library (see [FollowList]). */
     const val FOLLOWS = "comix/"
+    /** Lists for trackers: titles with their AniList, MyAnimeList... ids, MyAnimeList XML ([TrackerExport]). */
+    const val TRACKERS = "trackers/"
 
     enum class Kind(val id: String, val prefix: String) {
         APP("app", "comixium-backup-"),
@@ -176,7 +178,8 @@ object BackupFormat {
     class Contents(val manifest: Manifest, val parts: Map<String, ByteArray>) {
         fun text(name: String): String? = parts[name]?.toString(Charsets.UTF_8)
         val covers: Map<String, ByteArray> get() = parts.filterKeys { it.startsWith(COVERS) }.mapKeys { it.key.removePrefix(COVERS) }
-        val follows: Map<String, ByteArray> get() = parts.filterKeys { it.startsWith(FOLLOWS) }
+        /** comix's own export files (what its Import takes), by name. */
+        val follows: Map<String, ByteArray> get() = parts.filterKeys { it.startsWith(FOLLOWS + "manga-list.") }.mapKeys { it.key.removePrefix(FOLLOWS) }
     }
 
     /** Writes a backup: the manifest and note first, then [parts] (name -> bytes). */
@@ -220,10 +223,11 @@ object BackupFormat {
     private const val MAX_COVER = 2L * 1024 * 1024
     private const val MAX_TOTAL = 256L * 1024 * 1024
     private val COVER_NAME = Regex("^covers/[A-Za-z0-9]{1,64}\\.img$")
-    private val FOLLOW_NAME = Regex("^comix/manga-list\\.(csv|txt|xml)$")
+    private val FOLLOW_NAME = Regex("^comix/(manga-list\\.(csv|txt|xml)|history\\.(json|csv)|library\\.(json|csv))$")
+    private val TRACKER_NAME = Regex("^trackers/(library\\.(csv|json)|history\\.(csv|json)|myanimelist\\.xml|library-ids\\.(csv|json))$")
 
     private fun allowed(name: String): Boolean =
-        name in setOf(SETTINGS, SITE_DATA, SPICE) || COVER_NAME.matches(name) || FOLLOW_NAME.matches(name)
+        name in setOf(SETTINGS, SITE_DATA, SPICE) || COVER_NAME.matches(name) || FOLLOW_NAME.matches(name) || TRACKER_NAME.matches(name)
 
     private fun readCapped(input: InputStream, max: Long): ByteArray? {
         val out = ByteArrayOutputStream()
@@ -251,10 +255,19 @@ object BackupFormat {
         if (names.any { it.startsWith(COVERS) }) appendLine("covers/            Their covers.")
         if (names.any { it.startsWith(FOLLOWS) }) {
             val at = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date(m.followsAt))
-            appendLine("comix/             Your comix follow list" + (if (m.account.isNotEmpty()) " (${m.account})" else "") + ", exported by comix on $at:")
-            appendLine("  manga-list.csv   comix's own format, every followed title")
+            appendLine("comix/             Your comix account" + (if (m.account.isNotEmpty()) " (${m.account})" else "") + ", as comix listed it on $at:")
+            appendLine("  manga-list.csv   the follow list in comix's own format")
             appendLine("  manga-list.txt   the titles' links; comix's Import takes it as \"Plain text file\"")
-            appendLine("  manga-list.xml   MyAnimeList XML; comix's Import (MyAnimeList, file) and other trackers take it")
+            appendLine("  manga-list.xml   MyAnimeList XML; comix's Import (MyAnimeList, file), AniList's import and other trackers take it")
+            if (FOLLOWS + "history.json" in names) appendLine("  history.json/csv everything read, as the account's History lists it")
+            if (FOLLOWS + "library.json" in names) appendLine("  library.json/csv the library as the account lists it")
+        }
+        if (names.any { it.startsWith(TRACKERS) }) {
+            appendLine("trackers/          For trackers and other apps:")
+            if (TRACKERS + "library-ids.csv" in names) appendLine("  library-ids.csv/json  each followed title's ids on AniList, MyAnimeList, MangaUpdates, MangaDex, MangaBaka")
+            if (TRACKERS + "library.csv" in names) appendLine("  library.csv/json  every title saved or read: status, chapters read, last chapter, and those ids")
+            if (TRACKERS + "history.csv" in names) appendLine("  history.csv/json  every title read: the chapter and page reached")
+            if (TRACKERS + "myanimelist.xml" in names) appendLine("  myanimelist.xml   for a tracker's MyAnimeList import (AniList: Settings > Import); titles without a MyAnimeList id aren't in it")
         }
         appendLine()
         appendLine("No login, password or downloaded chapters are in it.")

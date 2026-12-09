@@ -22,7 +22,8 @@ import java.util.Properties
 
 /**
  * The comix account's follow list, as comix itself exports it (Import / Export / Sync on the
- * account page): CSV, the titles' links, and MyAnimeList XML. The account's list lives on comix's
+ * account page): CSV, the titles' links, and MyAnimeList XML; and with it everything the account's
+ * History and Library list, page by page. The account's list lives on comix's
  * servers, so a backup asks comix for it while comix is up, and keeps the last one it got on the
  * phone: a backup made while comix is down (or gone) still carries it, with its date.
  *
@@ -31,10 +32,21 @@ import java.util.Properties
  */
 class FollowList(private val app: Context, private val adBlocker: AdBlocker) {
 
-    /** One export: when, whose (comix's display name), and the files by extension (csv, txt, xml). */
+    /**
+     * One export: when, whose (comix's display name), and the files by name: comix's own export
+     * ([LIST_FILES]), and the account's reading history and library as the site lists them, in JSON
+     * and flattened to CSV ([LISTS]).
+     */
     class Export(val at: Long, val account: String, val files: Map<String, ByteArray>) {
         /** How many titles: the links file has one per line. */
-        val titles: Int get() = files["txt"]?.toString(Charsets.UTF_8)?.lines()?.count { it.trim().startsWith("http") } ?: 0
+        val titles: Int get() = files["manga-list.txt"]?.toString(Charsets.UTF_8)?.lines()?.count { it.trim().startsWith("http") } ?: 0
+
+        /** The series ids (hid) in the follow list, from its links. */
+        val hids: List<String> get() = files["manga-list.txt"]?.toString(Charsets.UTF_8)?.lines()
+            ?.mapNotNull { HID_IN_LINK.find(it)?.groupValues?.get(1) }?.distinct().orEmpty()
+
+        /** comix's own export only (what its Import takes). */
+        val listFiles: Map<String, ByteArray> get() = files.filterKeys { it in LIST_FILES }
     }
 
     sealed interface Result {
@@ -51,8 +63,8 @@ class FollowList(private val app: Context, private val adBlocker: AdBlocker) {
     fun saved(profile: String?): Export? = runCatching {
         val d = dir(profile)
         val meta = Properties().apply { File(d, META).inputStream().use { load(it) } }
-        val files = EXTENSIONS.mapNotNull { ext -> File(d, "manga-list.$ext").takeIf { it.isFile }?.let { ext to it.readBytes() } }.toMap()
-        if (files.isEmpty()) null else Export(meta.getProperty("at").toLong(), meta.getProperty("account").orEmpty(), files)
+        val files = (LIST_FILES + LISTS).mapNotNull { n -> File(d, n).takeIf { it.isFile }?.let { n to it.readBytes() } }.toMap()
+        if (files.keys.none { it in LIST_FILES }) null else Export(meta.getProperty("at").toLong(), meta.getProperty("account").orEmpty(), files)
     }.getOrNull()
 
     /** Asks comix for the list (main thread), and keeps it if it came. */
@@ -70,10 +82,26 @@ class FollowList(private val app: Context, private val adBlocker: AdBlocker) {
                 "signedOut" -> Result.SignedOut
                 "files" -> {
                     val f = o.optJSONObject("files") ?: return Result.Failed("No list")
-                    val files = mapOf("csv" to f.optString("csv"), "txt" to f.optString("txt"), "xml" to f.optString("mal"))
+                    val files = LinkedHashMap<String, ByteArray>()
+                    mapOf("manga-list.csv" to f.optString("csv"), "manga-list.txt" to f.optString("txt"), "manga-list.xml" to f.optString("mal"))
                         .filterValues { it.isNotEmpty() && it.length <= MAX_CHARS }
-                        .mapValues { it.value.toByteArray() }
+                        .forEach { (n, v) -> files[n] = v.toByteArray() }
                     if (files.size < 3) return Result.Failed("comix sent an empty list")
+                    val previous = withContext(Dispatchers.IO) { saved(profile) }
+                    withContext(Dispatchers.Default) {
+                        for (list in listOf("history", "library")) {
+                            val got = o.optJSONObject(list)
+                            val items = got?.optJSONArray("items")
+                            // Not read this time (an error, or an empty answer with one): the last one kept stays.
+                            if (items == null || (items.length() == 0 && got.has("error"))) {
+                                previous?.files?.get("$list.json")?.let { files["$list.json"] = it }
+                                previous?.files?.get("$list.csv")?.let { files["$list.csv"] = it }
+                                continue
+                            }
+                            files["$list.json"] = items.toString(1).toByteArray()
+                            files["$list.csv"] = TrackerExport.flatten(items).toByteArray()
+                        }
+                    }
                     val e = Export(System.currentTimeMillis(), o.optString("account").take(80), files)
                     withContext(Dispatchers.IO) { keep(profile, e) }
                     Result.Saved(e)
@@ -90,7 +118,7 @@ class FollowList(private val app: Context, private val adBlocker: AdBlocker) {
         val tmp = File(d.parentFile, d.name + ".tmp")
         tmp.deleteRecursively()
         tmp.mkdirs()
-        e.files.forEach { (ext, bytes) -> File(tmp, "manga-list.$ext").writeBytes(bytes) }
+        e.files.forEach { (name, bytes) -> if (name in LIST_FILES || name in LISTS) File(tmp, name).writeBytes(bytes) }
         Properties().apply {
             setProperty("at", e.at.toString())
             setProperty("account", e.account)
@@ -160,6 +188,8 @@ class FollowList(private val app: Context, private val adBlocker: AdBlocker) {
         private const val META = "export.properties"
         private const val TIMEOUT_MS = 6 * 60 * 1000L
         private const val MAX_CHARS = 8 * 1024 * 1024
-        val EXTENSIONS = listOf("csv", "txt", "xml")
+        val LIST_FILES = listOf("manga-list.csv", "manga-list.txt", "manga-list.xml")
+        val LISTS = listOf("history.json", "history.csv", "library.json", "library.csv")
+        private val HID_IN_LINK = Regex("/title/([A-Za-z0-9]{1,16})-")
     }
 }

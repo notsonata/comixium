@@ -9,6 +9,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.edit
+import com.notsonata.comixium.backup.TitleIds
+import com.notsonata.comixium.backup.TrackerExport
 import com.notsonata.comixium.offline.ChapterDownloads
 import com.notsonata.comixium.offline.ChapterLink
 import com.notsonata.comixium.offline.Connectivity
@@ -18,6 +20,7 @@ import com.notsonata.comixium.ui.theme.ComixColors
 import com.notsonata.comixium.ui.theme.withSiteTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
@@ -111,7 +114,38 @@ class WebEngine(private val app: Application) {
     }
 
     /** An account page asked for the app's Library or History tab ("library" / "history"). */
+    /**
+     * Titles' tracker ids (AniList, MyAnimeList, MangaUpdates, MangaDex, MangaBaka) as comix's pages
+     * list them, per profile: for backups' tracker files and for syncing.
+     */
+    val titleIds = TitleIds(File(app.filesDir, "backup/ids-app.json"))
+    val spiceTitleIds = TitleIds(File(app.filesDir, "backup/ids-spice.json"))
+    fun titleIdsFor(spiceTab: Boolean) = if (spiceTab) spiceTitleIds else titleIds
+    private val idsScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
+    private var idsSaving = false
+
+    /** A page listed titles with their tracker links ({hid, links} items). */
+    fun onTitleIds(spiceTab: Boolean, items: org.json.JSONArray) {
+        val store = titleIdsFor(spiceTab)
+        for (i in 0 until minOf(items.length(), 200)) {
+            val o = items.optJSONObject(i) ?: continue
+            store.put(o.optString("hid"), TrackerExport.Ids.fromLinks(o.optJSONObject("links")))
+        }
+        if (idsSaving) return
+        idsSaving = true
+        idsScope.launch {
+            delay(5_000)
+            idsSaving = false
+            titleIds.save()
+            spiceTitleIds.save()
+        }
+    }
+
     var tabRequest by mutableStateOf<String?>(null)
+
+    /** A page in [tab] went (by a tap) to [path], an app tab's start page: that tab should show. */
+    class TabRoot(val tab: WebTab, val path: String)
+    var tabRoot by mutableStateOf<TabRoot?>(null)
 
     /** A downloaded (or downloading) chapter whose button was tapped: the UI offers what to do with it. */
     var downloadPrompt by mutableStateOf<ChapterLink?>(null)

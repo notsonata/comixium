@@ -2,6 +2,19 @@
 
 Each section becomes the notes of the GitHub release for that version.
 
+## 2.1.1
+
+Backups:
+
+- Signed in, a backup now has everything comix lists for the account: the whole reading history and the library, every page of each, as JSON and as CSV, next to comix's own export of the follow list (CSV, links, MyAnimeList XML)
+- A trackers folder in each backup has every followed title with its AniList, MyAnimeList, MangaUpdates, MangaDex and MangaBaka ids, for moving the list to a tracker
+- Spice mode's backups add its library and history as JSON and CSV (status, chapters read, last chapter and page, those ids) and a MyAnimeList XML file for a tracker's import (AniList: Settings → Import); titles without a MyAnimeList id are only in the JSON and CSV
+- The ids come from comix's own pages as they're browsed; each backup looks up up to 40 of the missing ones
+
+Tabs:
+
+- A link in one tab to another tab's page opens that tab instead: the reader's Home in the History tab shows the Home tab (the bottom bar said History while showing the home page), and the account page's own History or Titles links open those tabs. The tab left goes back to where it was, and Back returns to it
+
 ## 2.1.0
 
 Backups:
