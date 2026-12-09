@@ -5,6 +5,7 @@ import android.content.Context
 import com.notsonata.comixium.alerts.BackgroundCheck
 import com.notsonata.comixium.alerts.ChapterAlerts
 import com.notsonata.comixium.alerts.Notify
+import com.notsonata.comixium.backup.Backups
 import com.notsonata.comixium.update.Updater
 import com.notsonata.comixium.web.WebEngine
 
@@ -15,6 +16,8 @@ class ComixiumApplication : Application() {
         private set
     lateinit var alerts: ChapterAlerts
         private set
+    lateinit var backups: Backups
+        private set
 
     override fun onCreate() {
         super.onCreate()
@@ -23,8 +26,10 @@ class ComixiumApplication : Application() {
         val prefs = getSharedPreferences("comixium", Context.MODE_PRIVATE)
         updater = Updater(this, prefs)
         alerts = ChapterAlerts(this, prefs, engine.adBlocker)
+        backups = Backups(this, prefs, engine)
         Notify.channels(this)
         syncBackground()
+        backups.sync()
     }
 
     /** (Re)schedules the background check after its settings change. */

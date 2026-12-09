@@ -18,6 +18,7 @@ const pageScript = readFileSync(join(inject, 'comixium.js'), 'utf8')
   .replace('__COMIXIUM_CSS__', JSON.stringify(readFileSync(join(inject, 'comixium.css'), 'utf8')));
 const collectScript = readFileSync(join(inject, 'collect.js'), 'utf8');
 const alertsScript = readFileSync(join(inject, 'alerts.js'), 'utf8');
+const exportScript = readFileSync(join(inject, 'export.js'), 'utf8');
 
 const results = [];
 let section = '';
@@ -648,6 +649,51 @@ try {
     if (got && got.auth === 'check') blockedSection = true;
     check('The check page (`/privacy`) has the header and reads the login state', got && got.auth === 'out', got ? JSON.stringify(got) : 'no answer', 'new-chapter notifications');
     await ac.close();
+  }
+
+  // --- Backup -----------------------------------------------------------------------------------
+  // Backups ask comix for the account's follow list the way its own account page does: Import /
+  // Export / Sync (`/user?tab=backup`), Export, each format (export.js, run by FollowList.kt). There's
+  // no account here, so the page is drawn as for a made-up user (the account page's shell with
+  // `"page":"user"`, `/api/v1/user` answering with that user) and the export itself is answered here;
+  // what's checked is comix's page and the address it asks.
+  section = 'Backup';
+  blockedSection = false;
+  {
+    const UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36';
+    const user = { id: 1, hashId: 'check', username: 'check', displayName: 'Check' };
+    const bc = await browser.newContext({ userAgent: UA, viewport: { width: 412, height: 915 }, isMobile: true });
+    await bc.addInitScript({ content: `try { localStorage.setItem('auth', JSON.stringify({ state: { user: ${JSON.stringify(user)} }, version: 0 })); } catch (e) {}` });
+    await bc.addInitScript({ content: 'window.__got=null;window.ComixiumExport={postMessage:function(s){window.__got=JSON.parse(s);}};' + exportScript });
+    const home = await (await bc.request.get(BASE + '/home')).text().catch(() => '');
+    const shell = home.replace(/(id="initial-data"[^>]*>)\{"page":"home","queries":\{[\s\S]*?<\/script>/, '$1{"page":"user","queries":{}}</script>');
+    checkData('The page shell carries its page (`initial-data`, `"page":"home"`)', shell !== home && /"page":"user"/.test(shell), '', 'follow list in backups');
+    const asked = [];
+    await bc.route(u => new URL(u).pathname === '/user', r => r.request().isNavigationRequest() ? r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: shell }) : r.fallback());
+    await bc.route(/\/api\/v1\/user(\?|$)/, r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'ok', result: user }) }));
+    await bc.route(/\/api\/v1\/user\/.+/, r => {
+      const u = new URL(r.request().url());
+      if (u.pathname === '/api/v1/user/list-backup/export') { asked.push(u.searchParams.get('format')); return r.fulfill({ status: 200, contentType: 'text/plain', body: 'list:' + u.searchParams.get('format') }); }
+      if (u.pathname.includes('export')) asked.push('other:' + u.pathname);
+      return r.fulfill({ status: 200, contentType: 'application/json', body: '{"status":"ok","result":{"items":[]}}' });
+    });
+    const bp = await bc.newPage();
+    await bp.goto(BASE + '/user?tab=backup', { waitUntil: 'domcontentloaded', timeout: 30000 }).catch(() => {});
+    const got = await until(() => bp.evaluate(() => window.__got), 40000);
+    const tabs = await bp.evaluate(() => [...document.querySelectorAll('.utab')].map(t => t.textContent.trim()).join(', ')).catch(() => '');
+    check('Account page: Import / Export / Sync has an Export tab (`.utab`)', /Export/.test(tabs), tabs || 'no tabs', 'follow list in backups');
+    check('Export asks `/api/v1/user/list-backup/export?format=` csv, txt and mal', asked.join(',') === 'csv,txt,mal', asked.join(', ') || 'nothing asked', 'follow list in backups');
+    check('export.js gets all three files from the page', got && got.type === 'files' && got.files && got.files.csv === 'list:csv' && got.files.txt === 'list:txt' && got.files.mal === 'list:mal',
+      got ? JSON.stringify(got).slice(0, 160) : 'no answer', 'follow list in backups');
+    await bc.close();
+    // Signed out, comix sends the account page elsewhere: the export says so instead of waiting.
+    const oc = await browser.newContext({ userAgent: UA, viewport: { width: 412, height: 915 }, isMobile: true });
+    await oc.addInitScript({ content: 'window.__got=null;window.ComixiumExport={postMessage:function(s){window.__got=JSON.parse(s);}};' + exportScript });
+    const op = await oc.newPage();
+    await op.goto(BASE + '/user?tab=backup', { waitUntil: 'domcontentloaded', timeout: 30000 }).catch(() => {});
+    const out = await until(() => op.evaluate(() => window.__got), 40000);
+    check('Signed out, export.js answers "signedOut"', out && out.type === 'signedOut', out ? JSON.stringify(out) : 'no answer', 'follow list in backups');
+    await oc.close();
   }
 
   // --- Domains ----------------------------------------------------------------------------------

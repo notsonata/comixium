@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android's own backup (Google account), up to Android 11. It has a 25 MB limit and skips the whole
+  app when it's over: downloaded chapters stay out, and so do spice mode's data and the WebView's
+  (its login cookies, spice mode's profile). The app's settings go. Comixium's own backups
+  (More → Backup) carry the rest.
+-->
+<full-backup-content>
+    <exclude domain="file" path="downloads/" />
+    <exclude domain="file" path="downloads-spice/" />
+    <exclude domain="file" path="spice/" />
+    <exclude domain="root" path="app_webview/" />
+</full-backup-content>

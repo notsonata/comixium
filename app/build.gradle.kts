@@ -10,7 +10,7 @@ plugins {
 // and every new build of it bumps the beta number; the full release drops the suffix ("1.10.0").
 // CI tags the release v<appVersion>, and versionCode follows automatically so every build installs
 // as an update: 1.2.3-beta.4 -> 1020304, 1.2.3 -> 1020399 (a release comes after its betas).
-val appVersion = "2.0.1-beta.4"
+val appVersion = "2.0.1-beta.5"
 val appVersionCode = Regex("""^(\d+)\.(\d+)\.(\d+)(?:-beta\.(\d+))?$""").matchEntire(appVersion)
     ?.destructured?.let { (major, minor, patch, beta) ->
         val b = beta.toIntOrNull()

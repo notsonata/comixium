@@ -101,6 +101,34 @@ images the second; the Downloads list and the ring on a chapter row show the sam
 Collecting pauses when the app leaves the screen (no frames), and resumes when it's back. The
 site check runs `collect.js` against live pages and opens the saved chapter with the network cut.
 
+### Backups
+
+`Backups` writes one zip per backup (`BackupFormat`: `manifest.json`, a `README.txt` for people,
+then the parts) to a folder picked with the system folder picker (`SafFolder`, a persisted tree
+URI), by hand or from `BackupJob` (JobScheduler, periodic, battery not low, no network needed).
+The newest N of each kind stay; only files named like that kind's backups are ever deleted.
+
+- App: `settings.json` (an allowlist of the app's preferences, typed; no state or timers),
+  `site-data.json` (the profile's page storage read on the blank page `SiteDataMover` answers
+  itself, so it works offline; `auth` and anything named like a secret left out), and `comix/`:
+  the follow list.
+- Spice: `spice.json` (the same file as Spice settings → Export), `covers/`, its settings and site
+  data, and the follow list of a separate spice account.
+
+The follow list (`FollowList`): comix's account page has Import / Export / Sync
+(`/user?tab=backup`), whose Export builds the list in the page (`GET
+/api/v1/user/list-backup/export?format=csv|txt|mal`) and downloads it from a blob. A hidden WebView
+loads that page with `export.js`, which presses Export for each format and keeps the blobs; nothing
+that writes to the account is let through. The last good export is kept in
+`files/backup/follows-<profile>/`, so a backup made while comix is down still carries it. The site
+check draws the account page for a made-up user (the page shell with `"page":"user"`) to check the
+tabs and the export address.
+
+Restoring puts the settings back, merges the site data into page storage (the login stays), adds
+spice data like Import does, and restarts the app after a few seconds (page storage reaches disk a
+few seconds after a write). Android's own backup (`backup_rules.xml`, `data_extraction_rules.xml`)
+leaves out downloads, spice data and the WebView's directory: over 25 MB it would back up nothing.
+
 ### Prefer scanlator
 
 The reader's own Prev and Next go to the next chapter of the same group ("Lock to this group", the
