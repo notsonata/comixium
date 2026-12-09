@@ -132,7 +132,7 @@ internal fun SpicePrivateAccount(onSettings: () -> Unit) {
  * Changes to what spice pages load with (filter, look, account) reload them.
  */
 @Composable
-fun SpiceSettingsScreen(spice: SpiceMode, canLock: Boolean, backup: SpiceBackupUi? = null, onCleared: () -> Unit = {}) {
+fun SpiceSettingsScreen(spice: SpiceMode, canLock: Boolean, backup: SpiceBackupUi? = null, mangabaka: MangaBakaUi? = null, onCleared: () -> Unit = {}) {
     val c = LocalComixColors.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -261,6 +261,35 @@ fun SpiceSettingsScreen(spice: SpiceMode, canLock: Boolean, backup: SpiceBackupU
                 checked = !spice.allowScreenshots || (recentsOwn && spice.hideRecents),
                 enabled = spice.allowScreenshots && recentsOwn,
                 onChange = spice::updateHideRecents,
+            )
+        }
+        // Private only: with a comix account, spice reading goes there, and comix's own sync applies.
+        if (mangabaka != null && spice.account == SpiceMode.Account.PRIVATE) {
+            Section("MANGABAKA") {
+                val mb = mangabaka
+                if (mb.account == null) {
+                    LinkRow(
+                        Lucide.Link, if (mb.connecting) "Connecting…" else "Connect MangaBaka",
+                        subtitle = mb.status.ifBlank { "Sync what spice mode reads to your MangaBaka library" },
+                        onClick = mb.onConnect,
+                    )
+                } else {
+                    ToggleRow(Lucide.Refresh, "Sync automatically", subtitle = "A minute after reading, when online", checked = mb.autoSync, onChange = mb.onAuto)
+                    ToggleRow(
+                        Lucide.EyeOff, "Add titles as private",
+                        subtitle = "New entries on MangaBaka are private; ones already there keep their setting",
+                        checked = mb.privateEntries, onChange = mb.onPrivate,
+                    )
+                    LinkRow(Lucide.Upload, if (mb.running) "Syncing…" else "Sync now", subtitle = mb.status.ifBlank { "Not synced yet" }, chevron = false, onClick = mb.onSyncNow)
+                    LinkRow(Lucide.LogOut, "Disconnect MangaBaka", subtitle = "Signed in as ${mb.account}", danger = true, chevron = false) {
+                        confirm = Confirm("Disconnect MangaBaka?", "Spice reading stops going to MangaBaka. What's already there stays.", "Disconnect") { mb.onDisconnect() }
+                    }
+                }
+            }
+            Text(
+                "Only spice mode syncs from here: its reading never reaches comix. Chapters read only ever go up on MangaBaka, and nothing is removed there. " +
+                    "Titles comix doesn't link to MangaBaka, AniList or MyAnimeList can't be matched.",
+                style = Small, color = c.text3, modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 8.dp),
             )
         }
         Section("YOUR SPICE DATA") {
@@ -534,3 +563,19 @@ private fun java.io.InputStream.readNBytesCompat(n: Int): ByteArray {
     }
     return out.toByteArray()
 }
+
+/** MangaBaka sync as Spice settings shows it (a plain holder, so it can be drawn without the app). */
+class MangaBakaUi(
+    /** Signed in as; null when not connected. */
+    val account: String?,
+    val connecting: Boolean,
+    val autoSync: Boolean,
+    val privateEntries: Boolean,
+    val status: String,
+    val running: Boolean,
+    val onConnect: () -> Unit = {},
+    val onAuto: (Boolean) -> Unit = {},
+    val onPrivate: (Boolean) -> Unit = {},
+    val onSyncNow: () -> Unit = {},
+    val onDisconnect: () -> Unit = {},
+)

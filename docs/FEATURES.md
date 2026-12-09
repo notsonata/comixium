@@ -69,6 +69,7 @@ Everything Comixium adds on top of comix. The short version is in the [README](.
 - Series pages mark the chapters you've read and offer Continue at the page you stopped on
 - Comments and reviews are read-only, and Follow, Rate, likes and bookmarks are hidden
 - Clear spice data asks first and wants a slide across to go ahead
+- Sync to a MangaBaka library: sign in once, and titles read or saved go there as private entries with the chapters read (progress only goes up, nothing is removed)
 - Automatic backups of the private library, history, progress and covers, to the app's backup folder or one of their own; export and import by hand too
 - Or use your comix account, or a separate account only for spice mode
 - Optional fingerprint, face or PIN before it turns on or its settings open

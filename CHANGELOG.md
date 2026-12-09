@@ -11,6 +11,14 @@ Backups:
 - Spice mode's backups add its library and history as JSON and CSV (status, chapters read, last chapter and page, those ids) and a MyAnimeList XML file for a tracker's import (AniList: Settings → Import); titles without a MyAnimeList id are only in the JSON and CSV
 - The ids come from comix's own pages as they're browsed; each backup looks up up to 40 of the missing ones
 
+MangaBaka:
+
+- Spice mode can sync to a MangaBaka library (Spice settings → MangaBaka → Connect): sign in with MangaBaka in the browser, and every title spice mode reads or saves goes there, a minute after reading, with the chapters read
+- New entries are private by default; ones already on MangaBaka keep their setting. Chapters read only ever go up, "plan to read" becomes "reading" once a chapter is opened, and nothing is removed from MangaBaka
+- Titles are matched by comix's own link to MangaBaka, or through their AniList or MyAnimeList id; ones comix doesn't link anywhere can't be matched, and the sync says how many
+- Only private spice mode syncs from the app: a comix account (yours, or a separate one in spice mode) has comix's own MangaBaka and AniList sync, now one tap away in More → Import / Export / Sync
+- The MangaBaka sign-in stays on the phone in its own file, left out of every backup; Clear spice data disconnects it
+
 Erasing:
 
 - Clear spice data, Delete all downloads and deleting all of a series' downloads ask first, say what goes (how many chapters and how much space), and only go ahead once a slider is dragged all the way across, so a stray tap can't erase anything. Removing a single chapter or title still asks with a button

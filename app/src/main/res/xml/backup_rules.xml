@@ -10,4 +10,5 @@
     <exclude domain="file" path="downloads-spice/" />
     <exclude domain="file" path="spice/" />
     <exclude domain="root" path="app_webview/" />
+    <exclude domain="sharedpref" path="mangabaka.xml" />
 </full-backup-content>

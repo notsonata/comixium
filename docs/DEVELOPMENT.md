@@ -172,6 +172,20 @@ part; set from the reader settings' Chapters section):
    lock (`rpage.lockGroup`) from page storage as its reader mounts, so the page script sets it for
    the series on every address change, before the reader draws (`seriesLock`).
 
+**MangaBaka** (`mangabaka/`): spice mode's private reading to the user's MangaBaka library. OAuth 2
+with PKCE (public client, no secret; client id and redirect `com.notsonata.comixium:/oauth/mangabaka`
+registered on MangaBaka) in a Custom Tab; `MangaBakaRedirectActivity` takes the redirect, checks
+`state`, and the code is exchanged at `/auth/oauth2/token`. Tokens live in their own preferences file
+(`mangabaka.xml`, excluded from Android's backup and never in the app's); the access token is
+refreshed a day before it expires, one refresh at a time, keeping the rotated refresh token at once
+(`invalid_grant` signs out). A sync (`MangaBakaPlan`, unit-tested) maps titles to MangaBaka series by
+comix's `links.mb`, else `/v1/source/my-anime-list|anilist/{id}` (following merges, remembered),
+reads the entries in batches of 100 (`GET /v1/my/library/batch?series_id=..`), and writes only what
+moves forward (`POST /v1/my/library/batch`): new entries (private unless turned off), more chapters,
+plan to read → reading. What was sent is remembered per series, so unchanged titles aren't asked
+about again. It runs a minute after spice data changes (`WebEngine.onSpiceData`), on Sync now, and
+after connecting. Rate limit: 180 requests a minute; a 429 is retried once after `Retry-After`.
+
 **Tabs follow the page.** The page script reports a pushState (a tap; redirects replace) to an app
 tab's start page (`/`, `/browse`, `/user?tab=titles`, `/user?tab=history`) as `tabRoot`; the app
 shows that tab at its start, sends the tab the page was in back a step, and Back returns there.

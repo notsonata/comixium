@@ -106,6 +106,7 @@ private fun AppContent(engine: WebEngine, spiceSettings: Boolean, setSpiceSettin
     val context = LocalContext.current
     val updater = (context.applicationContext as? ComixiumApplication)?.updater
     val backups = (context.applicationContext as? ComixiumApplication)?.backups
+    val mangabaka = (context.applicationContext as? ComixiumApplication)?.mangabaka
     val spice = engine.spice
     var selected by rememberSaveable { mutableStateOf(if (spiceSettings) AppTab.MORE else AppTab.HOME) }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
@@ -518,7 +519,14 @@ private fun AppContent(engine: WebEngine, spiceSettings: Boolean, setSpiceSettin
                     SpiceSettingsScreen(
                         spice, canLock = engine.services?.canUnlock == true,
                         backup = backups?.let { rememberSpiceBackup(it) },
-                        onCleared = { backups?.spiceCleared() },
+                        mangabaka = mangabaka?.let { m ->
+                            MangaBakaUi(
+                                m.account, m.connecting, m.autoSync, m.privateEntries, m.status, m.running,
+                                onConnect = { m.signIn(context) }, onAuto = m::updateAutoSync, onPrivate = m::updatePrivate,
+                                onSyncNow = { m.sync() }, onDisconnect = m::signOut,
+                            )
+                        },
+                        onCleared = { backups?.spiceCleared(); mangabaka?.signOut() },
                     )
                 } else if (settingsOpen) {
                     var cacheSize by remember { mutableStateOf<String?>(null) }

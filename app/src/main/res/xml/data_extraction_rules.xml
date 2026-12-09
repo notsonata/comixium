@@ -6,11 +6,13 @@
         <exclude domain="file" path="downloads-spice/" />
         <exclude domain="file" path="spice/" />
         <exclude domain="root" path="app_webview/" />
+        <exclude domain="sharedpref" path="mangabaka.xml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="file" path="downloads/" />
         <exclude domain="file" path="downloads-spice/" />
         <exclude domain="file" path="spice/" />
         <exclude domain="root" path="app_webview/" />
+        <exclude domain="sharedpref" path="mangabaka.xml" />
     </device-transfer>
 </data-extraction-rules>

@@ -97,6 +97,8 @@ fun MoreScreen(
                 LinkRow(Lucide.User, "Profile") { onOpen("/user") }
                 LinkRow(Lucide.Layers, "My collections") { onOpen("/user?tab=collections") }
                 LinkRow(Lucide.Settings, "Account settings") { onOpen("/user?tab=settings") }
+                // comix's own: MangaBaka and AniList sync of what this account reads, imports, exports.
+                LinkRow(Lucide.Refresh, "Import / Export / Sync", subtitle = "comix's MangaBaka and AniList sync, list import and export") { onOpen("/user?tab=backup") }
                 if (spiceOn && spice!!.account == SpiceMode.Account.MAIN) {
                     // Signing out here would sign the app's own pages out too (it's the same login).
                     LinkRow(Lucide.Flame, "Spice mode uses your comix account", subtitle = "Change it in spice settings", onClick = onSpiceSettings)
