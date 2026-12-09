@@ -104,6 +104,12 @@ Tap the download button next to a chapter, or a series page's Download button to
 </details>
 
 <details>
+<summary><b>comix is down or in maintenance. Can I still read?</b></summary>
+<br>
+Downloaded chapters, yes. Library → Downloaded and More → Downloads are part of the app, and the chapters open from the phone. When comix answers that it's down (Cloudflare's "web server is down" errors, or maintenance), the app treats that like having no connection, a minute at a time: a downloaded chapter already open reopens from the phone, its comments come from what was saved, and the site's error messages are hidden. If comix's server doesn't answer at all, that kicks in once Cloudflare reports it, which takes from a few seconds to over a minute. Everything else needs comix; its error page offers comix's other domains and the downloaded chapters.
+</details>
+
+<details>
 <summary><b>What is spice mode?</b></summary>
 <br>
 A separate session for adult titles: More → Spice mode, or the top bar button (turned on in Spice settings). It runs in its own WebView profile, so its login, cookies, site settings, history and downloads are kept apart from the app's, and nothing from it shows outside spice mode. By default it's signed out of comix: Save (in place of Follow) and the chapters you read are kept on the phone only, in Library and History, and comments and reviews are read-only. Spice settings can switch it to your comix account (what you read then goes to that account, on every device) or to a separate account. It can ask for the phone's screen lock before turning on, and blocks screenshots (which also hides the app in recent apps) while on, unless screenshots are allowed in Spice settings. Back up the private library and history with Export in Spice settings.
@@ -112,7 +118,7 @@ A separate session for adult titles: More → Spice mode, or the top bar button 
 <details>
 <summary><b>comix moved to a new domain. Does the app still work?</b></summary>
 <br>
-Yes. The app reads comix's list of current domains at mycomix.info and moves on by itself when the one in use is dropped or unreachable. The domain can also be picked by hand in More → App settings → Domain, which shows whether each one answers. The site's settings and history in the app (and in spice mode) come along on every switch, so nothing has to be set again when signed out. The login cookies come along when the new domain has none of its own, but comix may still ask you to log in again there.
+Yes. The app reads comix's list of current domains at mycomix.info and moves on by itself when the one in use is dropped or unreachable. The domain can also be picked by hand in More → Domain, which shows whether each one answers. The site's settings and history in the app (and in spice mode) come along on every switch, so nothing has to be set again when signed out. The login cookies come along when the new domain has none of its own, but comix may still ask you to log in again there.
 </details>
 
 <details>
@@ -124,7 +130,7 @@ The app hooks into parts of the site, and a daily check flags when comix changes
 <details>
 <summary><b>Where are the settings?</b></summary>
 <br>
-While reading, the gear in the reader controls opens every reader option in one sheet: tapping, volume keys, zoom, full screen, controls layout and the site's own reader settings. More → App settings has the same reader options plus home page blocks, titles per row, notifications, updates, mobile optimizations, the back animation and its speed, ad blocking, domain and cache. The site's general settings (theme, content filter) open from More → Theme & content filter. Spice mode has its own in More → Spice settings: switching, content filter, theme, account, screen lock, screenshots and backup.
+While reading, the gear in the reader controls opens every reader option in one sheet: tapping, volume keys, zoom, full screen, controls layout and the site's own reader settings. More → App settings has the same reader options plus home page blocks, titles per row, notifications, updates, mobile optimizations, the back animation and its speed, ad blocking and cache. The site's general settings (theme, content filter) open from More → Theme & content filter. Spice mode has its own in More → Spice settings: switching, content filter, theme, account, screen lock, screenshots and backup.
 </details>
 
 <details>

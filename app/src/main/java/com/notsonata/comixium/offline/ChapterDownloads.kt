@@ -402,6 +402,7 @@ class ChapterDownloads(
     private fun refreshWaiting(): String? {
         val n = net.net.value
         val why = when {
+            n.siteDown -> "Waiting for comix to come back"
             !n.online -> "Waiting for a connection"
             prefs.wifiOnly && !n.unmetered -> "Waiting for Wi-Fi"
             !foreground.value -> "Paused while Comixium is in the background"

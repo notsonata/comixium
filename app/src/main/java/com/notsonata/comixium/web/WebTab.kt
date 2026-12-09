@@ -673,20 +673,29 @@ class WebTab(
         }
 
         override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: WebResourceResponse) {
-            if (!request.isForMainFrame) return
+            val failedUrl = request.url.toString()
             val status = response.statusCode
+            // comix answering that it's down (or in maintenance) is no better than no answer: a downloaded
+            // chapter opens from the phone, as it does when the connection drops.
+            val knownDown = engine.connectivity.net.value.siteDown
+            if (SiteDown.says(failedUrl, status, response.responseHeaders, request.isForMainFrame, knownDown)) {
+                engine.connectivity.noteSiteDown()
+                if (!request.isForMainFrame) return reopenOffline(failedUrl)
+                if (reopenPage(failedUrl)) return
+            }
+            if (!request.isForMainFrame) return
             // 403/503 are usually Cloudflare challenges that resolve themselves; 52x means the origin is down.
-            if (status in 520..526 || status == 502 || status == 504) {
-                val failedUrl = request.url.toString()
+            if (status in 520..526 || status == 530 || status == 502 || status == 504) {
                 if (tryFallback(failedUrl)) return
                 error = WebError(failedUrl, status, response.reasonPhrase ?: "HTTP $status", isHttp = true)
             }
         }
 
         /**
-         * The connection dropped while the app thought it was online, and a downloaded chapter on screen
-         * couldn't get its data or the account's state for it: open it again, from the phone this time
-         * (the failure counts as offline for a while, see [com.notsonata.comixium.offline.Connectivity]).
+         * The connection dropped (or comix said it's down) while the app thought it was online, and a
+         * downloaded chapter on screen couldn't get its data or the account's state for it: open it again,
+         * from the phone this time (the failure counts as offline for a while, see
+         * [com.notsonata.comixium.offline.Connectivity]).
          */
         private fun reopenOffline(failedUrl: String) {
             val id = OfflineServer.chapterIdOfApi(failedUrl) ?: OfflineServer.chapterIdOfState(failedUrl) ?: return

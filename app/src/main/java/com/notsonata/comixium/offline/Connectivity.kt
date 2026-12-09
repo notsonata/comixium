@@ -19,7 +19,8 @@ import kotlinx.coroutines.flow.StateFlow
  */
 class Connectivity(context: Context) {
 
-    data class Net(val online: Boolean, val unmetered: Boolean)
+    /** [siteDown]: the phone is online but comix answers that it's down, which counts as offline too. */
+    data class Net(val online: Boolean, val unmetered: Boolean, val siteDown: Boolean = false)
 
     private val cm = context.getSystemService(ConnectivityManager::class.java)
     private val main = Handler(Looper.getMainLooper())
@@ -76,6 +77,19 @@ class Connectivity(context: Context) {
         }
     }
 
+    /**
+     * comix answered, but that it's down (its server unreachable behind Cloudflare, or maintenance):
+     * offline for longer than a dropped connection, since that rarely clears in seconds. The phone's
+     * connection is fine, so Android isn't asked to check it.
+     */
+    fun noteSiteDown() {
+        main.post {
+            reach.siteDown(SystemClock.elapsedRealtime())
+            publish()
+            main.postDelayed(::publish, Reachability.SITE_DOWN_MS + 50)
+        }
+    }
+
     private fun system(n: Net, newNetwork: Boolean) {
         main.post {
             reach.onSystem(n, newNetwork)
@@ -109,24 +123,39 @@ class Connectivity(context: Context) {
 
 /**
  * What the app goes by: Android's state, except offline for [SUSPECT_MS] after the site couldn't be
- * reached. A new connection (or the old one coming back) is tried straight away. Plain Kotlin, for tests.
+ * reached, or [SITE_DOWN_MS] after it said it's down. A new connection (or the old one coming back)
+ * is tried straight away. Plain Kotlin, for tests.
  */
 internal class Reachability {
     var system = Connectivity.Net(online = false, unmetered = false)
     private var suspectUntil = 0L
+    private var downUntil = 0L
 
     fun suspect(now: Long) {
-        suspectUntil = now + SUSPECT_MS
+        suspectUntil = maxOf(suspectUntil, now + SUSPECT_MS)
+    }
+
+    fun siteDown(now: Long) {
+        downUntil = now + SITE_DOWN_MS
     }
 
     fun onSystem(n: Connectivity.Net, newNetwork: Boolean) {
-        if (newNetwork || (n.online && !system.online)) suspectUntil = 0
+        if (newNetwork || (n.online && !system.online)) {
+            suspectUntil = 0
+            downUntil = 0
+        }
         system = n
     }
 
-    fun state(now: Long): Connectivity.Net = if (now < suspectUntil) system.copy(online = false) else system
+    fun state(now: Long): Connectivity.Net = when {
+        !system.online -> system
+        now < downUntil -> system.copy(online = false, siteDown = true)
+        now < suspectUntil -> system.copy(online = false)
+        else -> system
+    }
 
     companion object {
         const val SUSPECT_MS = 20_000L
+        const val SITE_DOWN_MS = 60_000L
     }
 }

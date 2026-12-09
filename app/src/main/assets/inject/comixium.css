@@ -812,8 +812,10 @@ html[data-cx-mobile] .mpage__badges {
   color: var(--accent-ink);
 }
 
-/* The site's "Http Error" toasts while offline (see applyOffline in comixium.js). */
-html[data-cx-offline] .toast.cx-net-error { display: none !important; }
+/* The site's error toasts ("Http Error", "Down for maintenance") while offline or while comix is
+   down (see applyOffline in comixium.js). */
+html[data-cx-offline] .toast.cx-net-error,
+html[data-cx-offline] .toast.toast--error { display: none !important; }
 
 /* --- Page changes: a skeleton shaped like the next page, until the site has drawn it --------- */
 #cx-skeleton {

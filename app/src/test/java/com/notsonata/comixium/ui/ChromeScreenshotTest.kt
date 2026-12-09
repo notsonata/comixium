@@ -61,6 +61,12 @@ class ChromeScreenshotTest {
         isLight = true,
     )
 
+    private val DOMAINS = DomainChoices(
+        "comix.ws", listOf("comix.li", "comix.st", "comix.ws"),
+        mapOf("comix.li" to Domains.Reach.Ok(212), "comix.st" to Domains.Reach.Down, "comix.ws" to Domains.Reach.Ok(148)),
+        System.currentTimeMillis() - 2 * 3600_000L,
+    )
+
     private fun readerPrefs() = ReaderPrefs(
         ApplicationProvider.getApplicationContext<Context>().getSharedPreferences("reader", Context.MODE_PRIVATE),
     )
@@ -120,11 +126,12 @@ class ChromeScreenshotTest {
         }, AppTab.BROWSE) {}
     }
 
-    @Test fun moreLoggedOut() = shot("more_logged_out") {
+    @Test @Config(qualifiers = "w412dp-h1500dp-xhdpi")
+    fun moreLoggedOut() = shot("more_logged_out") {
         Frame(ComixColors(), {
             ComixTopBar("More", showBack = false, showBrand = false, auth = AuthState.LOGGED_OUT, {}, {}, {}, {})
         }, AppTab.MORE) {
-            MoreScreen(AuthState.LOGGED_OUT, {}, {}, {}, {}, {}, {}, version = BuildConfig.VERSION_NAME.removeSuffix("-debug"))
+            MoreScreen(AuthState.LOGGED_OUT, {}, {}, {}, {}, {}, {}, version = BuildConfig.VERSION_NAME.removeSuffix("-debug"), domains = DOMAINS)
         }
     }
 
@@ -141,7 +148,7 @@ class ChromeScreenshotTest {
         Frame(ComixColors(), {
             ComixTopBar("Settings", showBack = true, showBrand = false, auth = AuthState.LOGGED_IN, {}, {}, {}, {})
         }, AppTab.MORE) {
-            SettingsScreen(readerPrefs(), appPrefs(), DomainChoices("comix.ws", listOf("comix.li", "comix.st", "comix.ws"), mapOf("comix.li" to Domains.Reach.Ok(212), "comix.st" to Domains.Reach.Down, "comix.ws" to Domains.Reach.Ok(148)), System.currentTimeMillis() - 2 * 3600_000L), true, "48 MB", false, {}, {}, {}, {}, {})
+            SettingsScreen(readerPrefs(), appPrefs(), true, "48 MB", false, {}, {}, {}, {})
         }
     }
 

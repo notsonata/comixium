@@ -40,6 +40,33 @@ class ReachabilityTest {
         assertTrue(r.state(4).online)
     }
 
+    @Test fun theSiteSayingItsDownLastsLongerAndSaysSo() {
+        val r = Reachability()
+        r.onSystem(on, newNetwork = true)
+        r.siteDown(0)
+        assertFalse(r.state(Reachability.SUSPECT_MS).online)
+        assertTrue(r.state(Reachability.SUSPECT_MS).siteDown)
+        assertTrue(r.state(Reachability.SITE_DOWN_MS).online)
+        assertFalse(r.state(Reachability.SITE_DOWN_MS).siteDown)
+        // A dropped connection meanwhile doesn't cut it short, and a late one isn't shortened by it.
+        r.siteDown(100_000)
+        r.suspect(100_001)
+        assertTrue(r.state(100_002).siteDown)
+        // Another network: try straight away.
+        r.onSystem(on, newNetwork = true)
+        assertTrue(r.state(100_003).online)
+        assertFalse(r.state(100_003).siteDown)
+    }
+
+    @Test fun noConnectionIsNotTheSiteBeingDown() {
+        val r = Reachability()
+        r.onSystem(on, newNetwork = true)
+        r.siteDown(0)
+        r.onSystem(off, newNetwork = false)
+        assertFalse(r.state(1).online)
+        assertFalse(r.state(1).siteDown)
+    }
+
     @Test fun offlineIsOfflineWhateverElse() {
         val r = Reachability()
         r.onSystem(off, newNetwork = true)

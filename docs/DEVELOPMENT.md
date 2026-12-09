@@ -74,8 +74,13 @@ again), so a site request that fails with no connection (`onReceivedError`: host
 timeout) also counts as offline for 20 s and asks Android to check again
 (`reportNetworkConnectivity`); a new or returning connection is tried at once. When that failure is
 a downloaded chapter's page, chapter data or account state, the tab opens it again from disk, once.
-Pages get the state with their settings (`setOffline`); while offline the page script hides the
-site's "Http Error" toasts (its API layer shows one for every request without an answer).
+comix answering that it's down counts too (`SiteDown`, from `onReceivedHttpError`), for 60 s and
+without asking Android to check: Cloudflare's origin errors (520-526, 530) from any site request,
+and 502/503/504 from the page itself or what a chapter needs (its data, account state, comments);
+503 marked `cf-mitigated` is Cloudflare's browser check, not maintenance. While it lasts, any API
+502/503/504 keeps it going. Pages get the state with their settings (`setOffline`); while offline
+the page script hides the site's error toasts (`.toast--error`, and "Http Error" by its text: its
+API layer shows one for every request without an answer).
 
 **Series downloads** (`SeriesWalk`): the series' chapter list is paged, and the site flags fast
 paging without taps, so a series download never pages it. It walks one number at a time: the series

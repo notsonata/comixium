@@ -464,7 +464,8 @@ try {
       const op = await oc.newPage();
       await op.goto(BASE + saveHref, { waitUntil: 'domcontentloaded', timeout: 30000 }).catch(() => {});
       const shown = await until(() => op.evaluate(() => document.querySelectorAll('.rpage-page img[src^="http"]').length || null), 15000);
-      check("A saved chapter opens offline in the site's reader", shown && hits > 0, `${shown || 0} pages shown, ${hits} images from the saved list`, 'offline reading');
+      await until(async () => hits > 0 || null, 5000);
+      check("A saved chapter opens offline in the site's reader", shown && hits > 0, `${shown || 0} pages shown, ${hits} images from the saved list (${new URL(end.urls[0]).pathname.slice(0, 12)}…)`, 'offline reading');
       check('Reader controls on the offline chapter', await until(() => op.$('.rpage-floatctl__col .cx-dl-reader'), 6000), '', 'offline reading (same reader UI)');
       await oc.close();
 
@@ -503,6 +504,53 @@ try {
       check('"Http Error" toasts hidden while offline', netErrors.length > 0 && netErrors.every(t => !t.shown),
         `${netErrors.length} "Http Error", ${netErrors.filter(t => t.shown).length} shown; others: ${toasts.filter(t => !netErrors.includes(t)).map(t => t.text).join(', ') || 'none'}`, 'no Http Error messages offline');
       await sc.close();
+
+      // comix down (here: maintenance, 503 with its own message) while the phone is online. The app
+      // (WebTab.onReceivedHttpError, SiteDown) takes the failed account state as offline: the page is
+      // told so and reopened once, now answered from disk. Its error toasts must be .toast--error for
+      // the page script's CSS to hide them.
+      const dc = await browser.newContext({ userAgent: UA, viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true });
+      await dc.addInitScript({ content: `try { localStorage.getItem('auth') || localStorage.setItem('auth', JSON.stringify({ state: { user: { id: 1, hashId: 'check', username: 'check', displayName: 'check' } }, version: 0 })); } catch (e) {}` });
+      await dc.addInitScript({ content: 'window.ComixiumNative={postMessage:function(){}};' + pageScript +
+        ';try{if(sessionStorage.cxOff)window.__comixium.setOffline(true)}catch(e){}' +
+        ';window.__toasts=[];new MutationObserver(function(){document.querySelectorAll(".toast__text").forEach(function(t){if(t.__seen)return;t.__seen=1;' +
+        'setTimeout(function(){var b=t.closest(".toast");window.__toasts.push({text:t.textContent,error:!!b&&b.classList.contains("toast--error"),shown:!!b&&getComputedStyle(b).display!=="none"});},0);});}).observe(document,{subtree:true,childList:true});' });
+      let down = false, reopened = false, reloaded = false, dp;
+      const firstToasts = [];
+      await dc.route('**/*', async r => {
+        const q = r.request(), u = new URL(q.url());
+        if (u.pathname.startsWith('/hi/')) return images.has(u.pathname) ? r.fulfill({ status: 200, contentType: 'image/png', body: pixel }) : r.abort('internetdisconnected');
+        if (q.isNavigationRequest()) return r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: doc.html });
+        const asset = assets.get(key(u));
+        if (asset) return r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: asset.ct, body: Buffer.from(asset.data, 'base64') });
+        if (/\/api\/v1\/chapters\/\d+/.test(u.pathname)) return r.fulfill({ status: 200, headers: { 'x-enc': chapterAnswer.enc }, contentType: chapterAnswer.ct, body: answerBytes(chapterAnswer) });
+        const state = /^\/api\/v1\/user\/chapters\/\d+\/state$/.test(u.pathname) && q.method() === 'GET';
+        if (state && down) return r.fulfill({ status: 200, contentType: 'application/json', body: '{"status":"ok","result":{"liked":false}}' });
+        if (u.hostname !== new URL(BASE).hostname) return r.abort('internetdisconnected');
+        await r.fulfill({ status: 503, contentType: 'application/json', body: '{"status":"error","message":"Down for maintenance"}' }).catch(() => {});
+        if (state && !reopened) {
+          reopened = down = true;
+          await wait(1500);
+          firstToasts.push(...await dp.evaluate(() => window.__toasts || []).catch(() => []));
+          await dp.evaluate(() => { sessionStorage.cxOff = '1'; }).catch(() => {});
+          dp.reload({ waitUntil: 'domcontentloaded' }).catch(() => {}).then(() => { reloaded = true; });
+        }
+      });
+      dp = await dc.newPage();
+      await dp.goto(BASE + saveHref, { waitUntil: 'domcontentloaded', timeout: 30000 }).catch(() => {});
+      await until(async () => reloaded && await dp.evaluate(() => document.querySelectorAll('.rpage-page img[src^="http"]').length || null), 20000);
+      await wait(1000);
+      await dp.mouse.move(200, 400);
+      const dsegs = () => dp.evaluate(() => { const s = [...document.querySelectorAll('.rpage-progress__seg')]; return { total: s.length, at: s.findIndex(x => x.classList.contains('is-active')) }; });
+      for (let i = 0; i < 80 && (await dsegs()).at < (await dsegs()).total - 1; i++) { await dp.mouse.wheel(0, 3000); await wait(120); }
+      const dbar = await dsegs();
+      await wait(800);
+      const after = await dp.evaluate(() => window.__toasts || []);
+      check("comix down: its error messages are `.toast--error` toasts", firstToasts.length > 0 && firstToasts.every(t => t.error),
+        `${firstToasts.length} before the app reacts: ${[...new Set(firstToasts.map(t => t.text + (t.error ? '' : ' (not toast--error)')))].join(', ')}`, 'error messages hidden while comix is down');
+      check('comix down, signed in: the reopened chapter tracks the page and shows no error messages', reopened && dbar.total > 1 && dbar.at === dbar.total - 1 && after.every(t => !t.shown),
+        `at page ${dbar.at + 1} of ${dbar.total}; ${after.length} messages, ${after.filter(t => t.shown).length} shown`, 'downloaded chapters while comix is down');
+      await dc.close();
     }
 
   }
