@@ -579,6 +579,8 @@ html[data-cx-mobile] .rpage-cmpanel {
 }
 html[data-cx-mobile] .rpage-cmpanel.is-open {
   transform: none;
+  /* Its own layer while open: pulling it down moves it without repainting a thousand comments. */
+  will-change: transform;
 }
 html[data-cx-mobile] .rpage-cmpanel::before {
   content: "";

@@ -85,4 +85,15 @@ class ReaderPrefsTest {
         assertTrue(again.apply("preferGroup", org.json.JSONObject().put("series", "9nej6").put("group", "")))
         assertEquals("", prefs().preferredGroup("9nej6"))
     }
+
+    @Test fun choosingTheLockIsKeptButIsNoGroup() {
+        val p = prefs()
+        assertTrue(p.apply("preferGroup", org.json.JSONObject().put("series", "9nej6").put("group", ReaderPrefs.LOCK)))
+        val again = prefs()
+        // The page needs it (so it doesn't prefer by default there), the chapter picks don't.
+        assertTrue(again.pageScriptFields().contains("preferGroups:{\"9nej6\":\"=lock\"}"))
+        assertEquals("", again.preferredGroup("9nej6"))
+        assertTrue(again.apply("preferGroup", org.json.JSONObject().put("series", "9nej6").put("group", ReaderPrefs.NONE)))
+        assertEquals("", prefs().preferredGroup("9nej6"))
+    }
 }

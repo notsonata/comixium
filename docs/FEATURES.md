@@ -20,7 +20,7 @@ Everything Comixium adds on top of comix. The short version is in the [README](.
 - Volume keys turn pages, normal or inverted
 - Reader controls can be moved, resized and trimmed: rail or bar; top or bottom; left, center or right; tick which buttons show
 - Every reader option in one settings sheet, opened from the gear while reading
-- Prefer a scanlator per series: Prev and Next open its version of each chapter, or the most liked one when it has none
+- Prefer a scanlator per series, on by default for the group you start a series with: Prev and Next open its version of each chapter, or the most liked one when it has none. Turn it off for a series to use the site's "Lock to this group" there
 
 ## No ads
 

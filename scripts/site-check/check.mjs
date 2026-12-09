@@ -355,6 +355,20 @@ try {
       // (#page=1, dropped from the address once the reader has read it).
       const top = went && await until(() => page.evaluate(() => (location.hash === '' && document.querySelector('.rpage-progress__seg') && scrollY < 50) || null), 10000);
       check('Prefer scanlator: Next starts the picked chapter at page 1 (`#page=1`)', !!top, went ? JSON.stringify(await page.evaluate(() => ({ hash: location.hash, y: scrollY }))) : 'not opened', 'Prefer scanlator');
+      // The default: a series with no choice prefers the group of the chapter open (the chapter
+      // end names it), with the site's lock off; turning that off picks the lock for the series.
+      await page.evaluate(() => { window.__msgs.length = 0; window.__comixium.setPrefs({ preferGroups: {} }); }).catch(() => {});
+      const auto = await until(() => page.evaluate(() => window.__msgs.find(m => m.t === 'pref' && m.key === 'preferGroup') || null), 6000);
+      const autoGroup = await page.evaluate(() => ((document.querySelector('.rpage-chap-ending__meta strong') || {}).textContent || '').trim());
+      check('Prefer scanlator by default: a series with no choice prefers the open chapter\'s group, lock off (`rpage.lockGroup` 0)',
+        auto && auto.value && auto.value.series === sid && auto.value.group === autoGroup && await page.evaluate(() => localStorage.getItem('rpage.lockGroup')) === '0',
+        JSON.stringify({ sent: auto && auto.value, group: autoGroup, lock: await page.evaluate(() => localStorage.getItem('rpage.lockGroup')) }), 'Prefer scanlator by default');
+      await page.evaluate(() => document.querySelector('.rpage-floatctl__chap')?.click()); await wait(900);
+      await page.evaluate(() => { window.__msgs.length = 0; document.querySelector('.cx-chaplist-prefer')?.click(); }); await wait(500);
+      const off = await page.evaluate(() => ({ sent: (window.__msgs.find(m => m.t === 'pref' && m.key === 'preferGroup') || {}).value || null,
+        lock: !!document.querySelector('.rpage-modal--chaplist .rpage-chaplist__lock:not(.cx-chaplist-prefer) input:checked'), stored: localStorage.getItem('rpage.lockGroup') }));
+      check('Prefer scanlator: turning it off picks "Lock to this group" for the series', off.sent && off.sent.group === '=lock' && off.lock && off.stored === '1', JSON.stringify(off), 'Prefer scanlator by default');
+      await page.evaluate(() => window.__comixium.closeDialog()); await wait(500);
       await page.evaluate(() => window.__comixium.setPrefs({ preferGroups: {} })).catch(() => {});
 
       // The site's own Next switches chapters in place and, signed in, only scrolls up once the
