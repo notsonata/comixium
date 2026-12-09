@@ -9,7 +9,7 @@ everything around the pages is native (Kotlin, Jetpack Compose):
 - **Shell** (`app/src/main/java/.../ui`): bottom tabs, top bar, search, More and Settings screens, reader
   sheets, predictive back. Each tab keeps its own WebView and history.
 - **Web engine** (`app/src/main/java/.../web`): tab state, link policy (external links open in a
-  Custom Tab only when tapped), ad blocker, comix.ws → comix.to fallback, page-level Back
+  Custom Tab only when tapped), ad blocker, comix's domains (`Domains`, from mycomix.info) with fallback and the site's data moved along (`SiteDataMover`), page-level Back
   (`BackStack`), downloads and file pickers.
 - **Page script** (`app/src/main/assets/inject/comixium.js` + `comixium.css`), injected at document
   start into comix pages only:

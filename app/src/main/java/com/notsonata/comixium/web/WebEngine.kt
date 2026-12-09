@@ -65,6 +65,7 @@ class WebEngine(private val app: Application) {
         ChapterDownloads(app, adBlocker, downloadPrefs, connectivity, File(app.filesDir, "downloads-spice"), SpiceMode.PROFILE).also {
             it.onChange = { pushDownloadStates() }
             it.domain = { domain }
+            waitForSiteData(it, SpiceMode.PROFILE)
             // Made after the app came on screen: catch up with it.
             (services as? android.content.Context)?.let { a -> it.collectors.forEach { pc -> pc.retarget(a) } }
             it.setForeground(foreground)
@@ -178,9 +179,49 @@ class WebEngine(private val app: Application) {
         }, 150)
     }
 
-    /** Domain new loads go to. Switches to the mirror automatically if the current one is unreachable. */
-    var domain by mutableStateOf(prefs.getString(KEY_DOMAIN, null)?.takeIf { it in Site.DOMAINS } ?: Site.DOMAINS[0])
+    /** comix's domains, from mycomix.info. */
+    val domains = Domains(app, prefs)
+
+    /** The site's own data (page storage, login cookies), kept with the domain in use. */
+    val siteData = SiteDataMover(app, prefs)
+
+    /** Hidden pages wait for the site's data too, like tabs. */
+    private fun waitForSiteData(d: ChapterDownloads, profile: String?) {
+        d.collectors.forEach { pc ->
+            pc.beforeLoad = { url -> Site.domainOf(Site.hostOf(url))?.let { siteData.awaitOn(profile, it) } }
+        }
+    }
+
+    init {
+        waitForSiteData(downloads, null)
+    }
+
+    /**
+     * Domain new loads go to: the one picked in Settings while comix uses it. Another one of comix's
+     * for the rest of the session if it can't be reached.
+     */
+    var domain by mutableStateOf(startDomain())
         private set
+
+    init {
+        domains.onChange = { onDomainsChanged() }
+        domains.refresh()
+    }
+
+    private fun startDomain(): String {
+        val saved = prefs.getString(KEY_DOMAIN, null)
+        // Until this version the site's data was wherever the app was: the picked domain, or comix.ws.
+        siteData.adopt(saved ?: Site.DEFAULT, listOf(null, SpiceMode.PROFILE))
+        val d = DomainList.pick(saved, Site.active)
+        if (saved != null && d != saved) prefs.edit { putString(KEY_DOMAIN, d) }
+        Site.current = d
+        return d
+    }
+
+    private fun useDomain(d: String) {
+        domain = d
+        Site.current = d
+    }
 
     /** The site's colours, from the pages: spice mode keeps its own (its pages have their own theme). */
     private var mainColors by mutableStateOf(loadCachedTheme(KEY_THEME, KEY_THEME_LIGHT))
@@ -238,7 +279,7 @@ class WebEngine(private val app: Application) {
         if (handled && key == "preferGroup") pushChapterChoice()
     }
 
-    /** A comix.ws / comix.to link opened from another app, waiting for the UI to show it. */
+    /** A comix link (any of its domains) opened from another app, waiting for the UI to show it. */
     var deepLinkPath by mutableStateOf<String?>(null)
 
     private val tabs = linkedMapOf<String, WebTab>()
@@ -318,14 +359,46 @@ class WebEngine(private val app: Application) {
 
     val createdTabs: Collection<WebTab> get() = tabs.values
 
-    /** Moves every open tab to the same page on [domain] (after the user picks a different domain). */
+    /** Moves every open tab to the same page on [d] (the user picked it, or comix left the one in use). */
     fun switchDomain(d: String) {
+        if (d !in Site.active) return
         selectDomain(d)
         failedDomains.clear()
-        tabs.values.filter { it.isCreated }.forEach { t ->
-            val u = t.url
-            if (u != null && Site.isSiteUrl(u)) t.loadUrl(Site.swapDomain(u, d)) else t.startPath?.let(t::loadPath)
-        }
+        tabs.values.filter { it.isCreated }.forEach { it.moveTo(d) }
+    }
+
+    /** For the picker: reads comix's list again if it's a few minutes old, and tries each domain. */
+    fun checkDomains() {
+        domains.refresh(maxAgeMs = 5 * 60 * 1000L)
+        domains.probe()
+    }
+
+    /** comix's list changed: if the domain in use is no longer on it, move to one that is. */
+    private fun onDomainsChanged() {
+        if (domain in Site.active) return
+        val left = domain
+        val next = DomainList.pick(prefs.getString(KEY_DOMAIN, null), Site.active)
+        if (next == left) return
+        switchDomain(next)
+        android.widget.Toast.makeText(app, "comix left $left. Now on $next.", android.widget.Toast.LENGTH_LONG).show()
+    }
+
+    /**
+     * New loads go to [d] for this session: the site sent a page there, or the error page's
+     * "Try" was tapped.
+     */
+    fun useForNow(d: String?) {
+        if (d == null || d == domain || d !in Site.active) return
+        failedDomains -= d
+        useDomain(d)
+    }
+
+    /** A page landed on comix's "we're moving" page: comix is leaving that domain. */
+    fun onMovePage(tab: WebTab, url: String) {
+        val d = Site.domainOf(Site.hostOf(url)) ?: return
+        domains.leaving(d)
+        // Left on it after all (comix uses no other domain), or the tab was on another one than the app.
+        if (d != domain) tab.moveTo(domain)
     }
 
     /** Bytes in the app's cache folder (the WebView's HTTP cache plus shared-image copies). */
@@ -369,21 +442,26 @@ class WebEngine(private val app: Application) {
     }
 
     fun selectDomain(d: String) {
-        if (d !in Site.DOMAINS) return
-        domain = d
+        if (d !in Site.active) return
+        useDomain(d)
         prefs.edit { putString(KEY_DOMAIN, d) }
     }
 
     /**
      * Called when [failed] could not be reached. Returns the domain to retry on, or null if none is
      * left or the device itself is offline. The switch lasts for this session only; the next launch
-     * tries the preferred domain again (logins are per domain, so we don't want to stick to a mirror).
+     * tries the picked domain again (the site's data goes along both ways, see SiteDataMover).
      */
     fun fallbackFrom(failed: String): String? {
         if (!isOnline()) return null
         failedDomains += failed
-        val next = Site.DOMAINS.firstOrNull { it != failed && it !in failedDomains } ?: return null
-        domain = next
+        val next = DomainList.next(failed, Site.active, failedDomains)
+        if (next == null) {
+            // All down: comix may have moved to a domain the app doesn't know yet.
+            domains.refresh(maxAgeMs = 10 * 60 * 1000L)
+            return null
+        }
+        useDomain(next)
         return next
     }
 
@@ -395,7 +473,7 @@ class WebEngine(private val app: Application) {
     }
 
     fun onLoadSucceeded(host: String?) {
-        Site.DOMAINS.firstOrNull { host == it || host?.endsWith(".$it") == true }?.let { failedDomains -= it }
+        Site.domainOf(host)?.let { failedDomains -= it }
     }
 
 

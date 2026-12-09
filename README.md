@@ -6,7 +6,7 @@
 </h1>
 
 <p align="center">
-  <b>Comixium is an unofficial Android app for comix (comix.ws).</b><br>
+  <b>Comixium is an unofficial Android app for comix (comix.ws, comix.li, comix.st).</b><br>
   Read manga, manhwa and manhua on the site you know, with native navigation, a better reader, offline chapters and no ads.
 </p>
 
@@ -50,7 +50,7 @@ comix can be installed from the browser as a web app ([comix.ws/pwa](https://com
 | Reader | The site's reader | The site's reader plus tap zones, volume keys, full screen and movable controls |
 | Offline | Doesn't open without a connection | Downloaded chapters, comments included |
 | New chapters | No notifications | Phone notifications for the series you follow |
-| comix.ws down | Tied to the domain it was installed from | Switches to comix.to by itself |
+| A domain taken down | Tied to the domain it was installed from | Follows comix to its current domains (from mycomix.info), settings included |
 | Private reading | Not in the web app | Spice mode |
 | Runs on | Android, iPhone, computers | Android 8.0 and up |
 | Installing | From the browser, nothing else needed | An APK from GitHub; updates are offered in the app |
@@ -88,7 +88,7 @@ Requires Android 8.0 or newer.
 <details>
 <summary><b>Is this an official comix app?</b></summary>
 <br>
-No. Comixium is an unofficial app. All content comes from comix.ws, shown by the site itself.
+No. Comixium is an unofficial app. All content comes from comix, shown by the site itself.
 </details>
 
 <details>
@@ -110,9 +110,9 @@ A separate session for adult titles: More → Spice mode, or the top bar button 
 </details>
 
 <details>
-<summary><b>comix.ws is down. Does the app still work?</b></summary>
+<summary><b>comix moved to a new domain. Does the app still work?</b></summary>
 <br>
-Yes. It retries on comix.to automatically for the rest of the session. The two domains keep separate logins, so you may need to log in again there. The domain can also be switched by hand in More → App settings.
+Yes. The app reads comix's list of current domains at mycomix.info and moves on by itself when the one in use is dropped or unreachable. The domain can also be picked by hand in More → App settings → Domain, which shows whether each one answers. The site's settings and history in the app (and in spice mode) come along on every switch, so nothing has to be set again when signed out. The login cookies come along when the new domain has none of its own, but comix may still ask you to log in again there.
 </details>
 
 <details>
@@ -130,7 +130,7 @@ While reading, the gear in the reader controls opens every reader option in one 
 <details>
 <summary><b>Does the app collect any data?</b></summary>
 <br>
-No. There is no analytics or tracking of its own. It only talks to comix.ws / comix.to and the image servers they use, plus any site opened from a tapped link, and it blocks known trackers. The update check asks GitHub for Comixium's releases, without anything about you (it can be turned off in Settings → Updates). Downloaded chapters stay on the phone.
+No. There is no analytics or tracking of its own. It only talks to comix (its domains, and mycomix.info for the list of them) and the image servers it uses, plus any site opened from a tapped link, and it blocks known trackers. The update check asks GitHub for Comixium's releases, without anything about you (it can be turned off in Settings → Updates). Downloaded chapters stay on the phone.
 </details>
 
 ## What's new
@@ -143,7 +143,7 @@ See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for how the app works, building, 
 
 ## Credits
 
-- Content: [comix.ws](https://comix.ws). Comixium is not affiliated with comix.
+- Content: comix ([mycomix.info](https://mycomix.info) lists its domains). Comixium is not affiliated with comix.
 - Fonts: Poppins and JetBrains Mono, SIL Open Font License
 - Icons: drawn from [Lucide](https://lucide.dev), ISC License
 - Ad and tracker list: [StevenBlack/hosts](https://github.com/StevenBlack/hosts), MIT License

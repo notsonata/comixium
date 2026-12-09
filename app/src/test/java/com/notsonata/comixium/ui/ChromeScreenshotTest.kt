@@ -33,6 +33,7 @@ import com.notsonata.comixium.ui.theme.ComixiumTheme
 import com.notsonata.comixium.ui.theme.withSiteTheme
 import com.notsonata.comixium.web.AuthState
 import com.notsonata.comixium.web.AppPrefs
+import com.notsonata.comixium.web.Domains
 import com.notsonata.comixium.web.ReaderPrefs
 import com.notsonata.comixium.web.RecentSearches
 import com.notsonata.comixium.web.WebError
@@ -140,7 +141,7 @@ class ChromeScreenshotTest {
         Frame(ComixColors(), {
             ComixTopBar("Settings", showBack = true, showBrand = false, auth = AuthState.LOGGED_IN, {}, {}, {}, {})
         }, AppTab.MORE) {
-            SettingsScreen(readerPrefs(), appPrefs(), "comix.ws", true, "48 MB", false, {}, {}, {}, {}, {})
+            SettingsScreen(readerPrefs(), appPrefs(), DomainChoices("comix.ws", listOf("comix.li", "comix.st", "comix.ws"), mapOf("comix.li" to Domains.Reach.Ok(212), "comix.st" to Domains.Reach.Down, "comix.ws" to Domains.Reach.Ok(148)), System.currentTimeMillis() - 2 * 3600_000L), true, "48 MB", false, {}, {}, {}, {}, {})
         }
     }
 

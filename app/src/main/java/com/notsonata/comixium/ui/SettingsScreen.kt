@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.notsonata.comixium.ui.icons.Lucide
@@ -24,7 +25,7 @@ import com.notsonata.comixium.web.ReaderPrefs
 fun SettingsScreen(
     reader: ReaderPrefs,
     app: AppPrefs,
-    domain: String,
+    domains: DomainChoices,
     adBlockOn: Boolean,
     /** Current cache size, already formatted ("12 MB"), or null while it's being measured. */
     cacheSize: String?,
@@ -36,6 +37,8 @@ fun SettingsScreen(
     onClearCache: () -> Unit,
     /** Notifications and updates (they need the app's background check, so the caller supplies them). */
     background: @Composable () -> Unit = {},
+    /** Reads comix's list again and tries each domain (also when the screen opens). */
+    onCheckDomains: () -> Unit = {},
 ) {
     val c = LocalComixColors.current
     Column(
@@ -135,7 +138,8 @@ fun SettingsScreen(
                 subtitle = "The site's popunders and banners, and known ad hosts",
                 checked = adBlockOn, onChange = onAdBlock,
             )
-            DomainRow(domain, onDomain)
+            LaunchedEffect(Unit) { onCheckDomains() }
+            DomainPicker(domains, onDomain, onCheckDomains)
         }
         Section("STORAGE") {
             val size = when {

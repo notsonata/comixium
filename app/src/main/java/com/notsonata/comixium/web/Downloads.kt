@@ -30,7 +30,7 @@ object Downloads {
             setMimeType(mime)
             CookieManager.getInstance().getCookie(url)?.let { addRequestHeader("Cookie", it) }
             userAgent?.let { addRequestHeader("User-Agent", it) }
-            addRequestHeader("Referer", "https://${Site.hostOf(url) ?: Site.DOMAINS[0]}/")
+            addRequestHeader("Referer", "https://${Site.hostOf(url) ?: Site.current}/")
             setTitle(name)
             setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
             setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name)
@@ -77,7 +77,7 @@ object Downloads {
         try {
             conn.connectTimeout = 15_000
             conn.readTimeout = 30_000
-            conn.setRequestProperty("Referer", "https://${Site.DOMAINS[0]}/")
+            conn.setRequestProperty("Referer", "https://${Site.current}/")
             userAgent?.let { conn.setRequestProperty("User-Agent", it) }
             cookies?.let { conn.setRequestProperty("Cookie", it) }
             if (conn.responseCode !in 200..299) error("HTTP ${conn.responseCode}")

@@ -8,7 +8,9 @@ Everything Comixium adds on top of comix. The short version is in the [README](.
 - Native top bar, search with recent searches, and Back that goes where you expect (popups close first)
 - Pages switch at once to a skeleton while they load, and pages seen in the last few minutes open instantly, Back included
 - Pull to refresh, proper offline and site-down screens
-- Switches to comix.to automatically when comix.ws is down
+- Follows comix to its current domains: reads comix's list at mycomix.info, moves on by itself when the domain in use is dropped, sends visitors to comix's "We're moving" page, or can't be reached
+- Settings → Domain: pick one of comix's domains, with whether each answers and how fast
+- The site's data (settings, content filter, search history, recently viewed, reader and scanlator choices) comes along on every domain switch, in the app's pages and spice mode's; the login cookies too when the new domain has none of its own
 
 ## Reader
 
