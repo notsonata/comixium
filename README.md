@@ -32,6 +32,7 @@
 - **A better reader.** Tap zones, volume keys, full screen, movable controls and a preferred scanlator per series.
 - **Downloads.** Read chapters offline, comments included.
 - **Notifications.** New chapters of the series you follow, and new versions of the app.
+- **Backups.** Automatic backups to a folder of your own: settings, what comix keeps on the phone, and your comix follow list.
 - **Spice mode.** A private session for adult titles, kept apart from everything else.
 - **Still comix.** Every page is the site's own, in your site theme, with your comix account.
 
@@ -110,9 +111,15 @@ Downloaded chapters, yes. Library → Downloaded and More → Downloads are part
 </details>
 
 <details>
+<summary><b>Is my data backed up? What if comix goes away?</b></summary>
+<br>
+More → Backup makes backups to a folder you pick on the phone (Documents works), by hand or automatically (every 12 hours to weekly, keeping the newest few). They stay when the app is uninstalled. Each backup is one zip with the app's settings, what comix keeps on the phone (its settings, search history, recently viewed, reader choices) and, signed in, your comix follow list as comix exports it: CSV, the titles' links, and MyAnimeList XML. comix keeps the follow list on its servers, so a backup asks comix for it and keeps the last one it got: a backup made while comix is down still has it, with its date, and More → Backup can save it to Downloads for comix's own Import or another tracker. Spice mode backs up its private library, history, progress and covers on its own, optionally to a separate folder (Spice settings). No login or password is in a backup, and downloaded chapters aren't either. Restore one from More → Backup (spice ones from Spice settings → Import); the app restarts to finish.
+</details>
+
+<details>
 <summary><b>What is spice mode?</b></summary>
 <br>
-A separate session for adult titles: More → Spice mode, or the top bar button (turned on in Spice settings). It runs in its own WebView profile, so its login, cookies, site settings, history and downloads are kept apart from the app's, and nothing from it shows outside spice mode. By default it's signed out of comix: Save (in place of Follow) and the chapters you read are kept on the phone only, in Library and History, and comments and reviews are read-only. Spice settings can switch it to your comix account (what you read then goes to that account, on every device) or to a separate account. It can ask for the phone's screen lock before turning on, and blocks screenshots (which also hides the app in recent apps) while on, unless screenshots are allowed in Spice settings. Back up the private library and history with Export in Spice settings.
+A separate session for adult titles: More → Spice mode, or the top bar button (turned on in Spice settings). It runs in its own WebView profile, so its login, cookies, site settings, history and downloads are kept apart from the app's, and nothing from it shows outside spice mode. By default it's signed out of comix: Save (in place of Follow) and the chapters you read are kept on the phone only, in Library and History, and comments and reviews are read-only. Spice settings can switch it to your comix account (what you read then goes to that account, on every device) or to a separate account. It can ask for the phone's screen lock before turning on, and blocks screenshots (which also hides the app in recent apps) while on, unless screenshots are allowed in Spice settings. Its private library and history can be backed up automatically (optionally to a folder of their own) or exported by hand, in Spice settings.
 </details>
 
 <details>

@@ -131,7 +131,8 @@ class ChromeScreenshotTest {
         Frame(ComixColors(), {
             ComixTopBar("More", showBack = false, showBrand = false, auth = AuthState.LOGGED_OUT, {}, {}, {}, {})
         }, AppTab.MORE) {
-            MoreScreen(AuthState.LOGGED_OUT, {}, {}, {}, {}, {}, {}, version = BuildConfig.VERSION_NAME.removeSuffix("-debug"), domains = DOMAINS)
+            MoreScreen(AuthState.LOGGED_OUT, {}, {}, {}, {}, {}, {}, version = BuildConfig.VERSION_NAME.removeSuffix("-debug"), domains = DOMAINS,
+                backup = "Daily, to Documents/Comixium · last 2 hours ago")
         }
     }
 
@@ -149,6 +150,21 @@ class ChromeScreenshotTest {
             ComixTopBar("Settings", showBack = true, showBrand = false, auth = AuthState.LOGGED_IN, {}, {}, {}, {})
         }, AppTab.MORE) {
             SettingsScreen(readerPrefs(), appPrefs(), true, "48 MB", false, {}, {}, {}, {})
+        }
+    }
+
+    @Test @Config(qualifiers = "w412dp-h1400dp-xhdpi")
+    fun backup() = shot("backup") {
+        Frame(ComixColors(), {
+            ComixTopBar("Backup", showBack = true, showBrand = false, auth = AuthState.LOGGED_IN, {}, {}, {}, {})
+        }, AppTab.MORE) {
+            BackupContent(
+                BackupUi(
+                    auto = true, folder = "Documents/Comixium", intervalHours = 24, keep = 7,
+                    status = "Last 2 hours ago: settings, site data and your comix follow list (214 titles)",
+                    running = false, follows = "214 titles, exported 2 hours ago (reader)",
+                ),
+            )
         }
     }
 
@@ -172,11 +188,11 @@ class ChromeScreenshotTest {
     }
 
     @Test fun offline() = shot("error_offline") {
-        ErrorPane(WebError("https://comix.ws/", -2, "net::ERR_NAME_NOT_RESOLVED"), online = false, onRetry = {}, otherDomain = "comix.to", onTryDomain = {})
+        ErrorPane(WebError("https://comix.ws/", -2, "net::ERR_NAME_NOT_RESOLVED"), online = false, onRetry = {}, otherDomain = "comix.li", onTryDomain = {}, onDownloads = {})
     }
 
     @Test fun siteDown() = shot("error_site_down") {
-        ErrorPane(WebError("https://comix.ws/", 522, "Origin timed out", isHttp = true), online = true, onRetry = {}, otherDomain = "comix.to", onTryDomain = {})
+        ErrorPane(WebError("https://comix.ws/", 522, "Origin timed out", isHttp = true), online = true, onRetry = {}, otherDomain = "comix.li", onTryDomain = {}, onDownloads = {})
     }
 
     // --- Spice mode -------------------------------------------------------------------------------
@@ -203,13 +219,21 @@ class ChromeScreenshotTest {
         return sm
     }
 
-    @Test @Config(qualifiers = "w412dp-h2100dp-xhdpi")
+    @Test @Config(qualifiers = "w412dp-h2400dp-xhdpi")
     fun spiceSettings() {
         val sm = spiceMode()
         shot("spice_settings", spiceColors) {
             Column(Modifier.fillMaxSize().background(spiceColors.bg)) {
                 ComixTopBar("Spice settings", showBack = true, showBrand = false, auth = AuthState.LOGGED_OUT, {}, {}, {}, {}, spiceOn = true, accountControls = false)
-                Box(Modifier.fillMaxWidth().weight(1f)) { SpiceSettingsScreen(sm, canLock = true) }
+                Box(Modifier.fillMaxWidth().weight(1f)) {
+                    SpiceSettingsScreen(
+                        sm, canLock = true,
+                        backup = SpiceBackupUi(
+                            auto = true, folder = "Private/Spice", ownFolder = true, interval = "Daily",
+                            status = "Last 3 hours ago: library, history and progress", running = false,
+                        ),
+                    )
+                }
             }
         }
     }

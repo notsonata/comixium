@@ -17,6 +17,8 @@
     <application
         android:name=".ComixiumApplication"
         android:allowBackup="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
         android:enableOnBackInvokedCallback="true"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
@@ -53,6 +55,11 @@
 
         <service
             android:name=".alerts.BackgroundCheck"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <service
+            android:name=".backup.BackupJob"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
 

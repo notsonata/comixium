@@ -104,12 +104,7 @@ class SiteDataMover(private val app: Context, private val prefs: SharedPreferenc
         wv.settings.allowContentAccess = false
         var data: String? = null
         wv.webViewClient = object : WebViewClient() {
-            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse =
-                if (request.isForMainFrame) {
-                    WebResourceResponse("text/html", "utf-8", 200, "OK", mapOf("Cache-Control" to "no-store"), ByteArrayInputStream(BLANK))
-                } else {
-                    WebResourceResponse("text/plain", "utf-8", 204, "No Content", emptyMap(), ByteArrayInputStream(ByteArray(0)))
-                }
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse = blank(request)
 
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = true
 
@@ -125,9 +120,70 @@ class SiteDataMover(private val app: Context, private val prefs: SharedPreferenc
                     to -> view.evaluateJavascript("($WRITE)($data, $keepLogin)") { end() }
                 }
             }
+
+            // Never take the app down with it.
+            override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
+                end()
+                return true
+            }
         }
         wv.loadUrl(page(from))
     }
+
+    /** [profile]'s page storage on [domain] (key -> value), read offline like a move; null if it can't be read. Main thread. */
+    suspend fun read(profile: String?, domain: String): JSONObject? = suspendCancellableCoroutine { c ->
+        visit(profile, domain, READ) { v -> if (c.isActive) c.resume(v?.let { runCatching { JSONObject(it) }.getOrNull() }) }
+    }
+
+    /** Adds [data] to [profile]'s page storage on [domain], replacing the same keys; the login stays. Main thread. */
+    suspend fun merge(profile: String?, domain: String, data: JSONObject): Boolean = suspendCancellableCoroutine { c ->
+        visit(profile, domain, "($MERGE)($data)") { v -> if (c.isActive) c.resume(v == "1") }
+    }
+
+    /** Opens the blank page on [domain] in [profile], runs [js] there and hands back its result. */
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun visit(profile: String?, domain: String, js: String, done: (String?) -> Unit) {
+        val wv = runCatching { WebView(app) }.getOrNull() ?: return done(null)
+        var finished = false
+        lateinit var timeout: Runnable
+        val end = { v: String? ->
+            if (!finished) {
+                finished = true
+                main.removeCallbacks(timeout)
+                finish(wv) { done(v) }
+            }
+        }
+        timeout = Runnable { end(null) }
+        main.postDelayed(timeout, TIMEOUT_MS)
+        if (profile != null) {
+            if (!WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) return end(null)
+            runCatching { WebViewCompat.setProfile(wv, profile) }.onFailure { return end(null) }
+        }
+        wv.settings.javaScriptEnabled = true
+        wv.settings.domStorageEnabled = true
+        wv.settings.allowFileAccess = false
+        wv.settings.allowContentAccess = false
+        wv.webViewClient = object : WebViewClient() {
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse = blank(request)
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = true
+            override fun onPageFinished(view: WebView, url: String) {
+                if (!finished && Site.hostOf(url) == domain) view.evaluateJavascript(js) { end(it) }
+            }
+
+            override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
+                end(null)
+                return true
+            }
+        }
+        wv.loadUrl(page(domain))
+    }
+
+    private fun blank(request: WebResourceRequest): WebResourceResponse =
+        if (request.isForMainFrame) {
+            WebResourceResponse("text/html", "utf-8", 200, "OK", mapOf("Cache-Control" to "no-store"), ByteArrayInputStream(BLANK))
+        } else {
+            WebResourceResponse("text/plain", "utf-8", 204, "No Content", emptyMap(), ByteArrayInputStream(ByteArray(0)))
+        }
 
     private fun finish(wv: WebView, done: () -> Unit) {
         main.post {
@@ -173,6 +229,10 @@ class SiteDataMover(private val app: Context, private val prefs: SharedPreferenc
         /** Everything in the page storage, as an object. */
         private const val READ =
             "(function(){var o={};for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);o[k]=localStorage.getItem(k);}return o;})()"
+
+        /** Sets every key of [d] (a backup's, which never has the login). */
+        private const val MERGE =
+            "function(d){if(!d)return 0;for(var k in d){if(k!=='auth'&&Object.prototype.hasOwnProperty.call(d,k))localStorage.setItem(k,String(d[k]));}return 1;}"
 
         /** Makes the page storage the same as [d]; keeps this domain's own login record if asked. */
         private const val WRITE =

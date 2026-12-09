@@ -105,6 +105,7 @@ private fun AppContent(engine: WebEngine, spiceSettings: Boolean, setSpiceSettin
     val c = LocalComixColors.current
     val context = LocalContext.current
     val updater = (context.applicationContext as? ComixiumApplication)?.updater
+    val backups = (context.applicationContext as? ComixiumApplication)?.backups
     val spice = engine.spice
     var selected by rememberSaveable { mutableStateOf(if (spiceSettings) AppTab.MORE else AppTab.HOME) }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
@@ -113,6 +114,8 @@ private fun AppContent(engine: WebEngine, spiceSettings: Boolean, setSpiceSettin
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     /** More → Downloads: what's downloading, and the download settings. */
     var downloadsOpen by rememberSaveable { mutableStateOf(false) }
+    /** More → Backup. */
+    var backupOpen by rememberSaveable { mutableStateOf(false) }
     /** Library → Downloaded instead of the site's library; [downloadedSeries] is a series opened in it. */
     var libraryDownloaded by rememberSaveable { mutableStateOf(false) }
     var downloadedSeries by rememberSaveable { mutableStateOf<String?>(null) }
@@ -217,6 +220,7 @@ private fun AppContent(engine: WebEngine, spiceSettings: Boolean, setSpiceSettin
                     morePageOpen = false
                     settingsOpen = false
                     downloadsOpen = false
+                    backupOpen = false
                     setSpiceSettings(false)
                 }
                 hasSpiceList(t) -> setSpicePage(t, false)
@@ -252,6 +256,7 @@ private fun AppContent(engine: WebEngine, spiceSettings: Boolean, setSpiceSettin
         siteSettingsPage = false
         morePageOpen = false
         settingsOpen = false
+        backupOpen = false
         setSpiceSettings(false)
         downloadsOpen = true
         if (AppTab.MORE !in visited) visited += AppTab.MORE
@@ -324,6 +329,7 @@ private fun AppContent(engine: WebEngine, spiceSettings: Boolean, setSpiceSettin
         if (selected == AppTab.MORE && spiceSettings) { setSpiceSettings(false); return true }
         if (inSpiceList && spicePageOpen(selected)) { setSpicePage(selected, false); return true }
         if (selected == AppTab.MORE && downloadsOpen) { downloadsOpen = false; return true }
+        if (selected == AppTab.MORE && backupOpen) { backupOpen = false; return true }
         if (inDownloaded && downloadedPageOpen) { downloadedPageOpen = false; return true }
         if (inDownloaded && downloadedSeries != null) { downloadedSeries = null; return true }
         returnTo?.let { selected = it; returnTo = null; return true }
@@ -332,7 +338,7 @@ private fun AppContent(engine: WebEngine, spiceSettings: Boolean, setSpiceSettin
     }
 
     val canHandleBack = searchOpen || current?.canGoBack == true || current?.dialogOpen == true ||
-        (selected == AppTab.MORE && (morePageOpen || settingsOpen || downloadsOpen || spiceSettings)) ||
+        (selected == AppTab.MORE && (morePageOpen || settingsOpen || downloadsOpen || backupOpen || spiceSettings)) ||
         (inDownloaded && (downloadedPageOpen || downloadedSeries != null)) || (inSpiceList && spicePageOpen(selected)) ||
         selected != AppTab.HOME || returnTo != null
     // Predictive back (Android 14+): the page follows the finger 1:1 (shrinks a little and slides
@@ -379,13 +385,14 @@ private fun AppContent(engine: WebEngine, spiceSettings: Boolean, setSpiceSettin
                     selected == AppTab.MORE && settingsOpen && current == null -> "Settings"
                     selected == AppTab.MORE && spiceSettings && current == null -> "Spice settings"
                     selected == AppTab.MORE && downloadsOpen && current == null -> "Downloads"
+                    selected == AppTab.MORE && backupOpen && current == null -> "Backup"
                     inDownloaded && current == null -> downloadedTitle ?: "Downloaded"
                     current == null -> selected.label
                     else -> current.displayTitle.ifBlank { if (atRoot) selected.label else "" }
                 }
                 ComixTopBar(
                     title = title,
-                    showBack = if (current == null) (selected == AppTab.MORE && (settingsOpen || downloadsOpen || spiceSettings)) || (inDownloaded && downloadedSeries != null)
+                    showBack = if (current == null) (selected == AppTab.MORE && (settingsOpen || downloadsOpen || backupOpen || spiceSettings)) || (inDownloaded && downloadedSeries != null)
                     else current.canGoBack || (selected == AppTab.MORE && morePageOpen) || (inDownloaded && downloadedPageOpen) ||
                         (inSpiceList && spicePageOpen(selected)),
                     showBrand = selected == AppTab.HOME && current != null && atRoot,
@@ -478,8 +485,14 @@ private fun AppContent(engine: WebEngine, spiceSettings: Boolean, setSpiceSettin
             if (selected == AppTab.MORE && !morePageOpen) Box(Modifier.fillMaxSize().zIndex(2f)) {
                 if (downloadsOpen) {
                     DownloadsScreen(downloads = engine.activeDownloads, onOpenDownloaded = { openDownloaded() })
+                } else if (backupOpen && backups != null) {
+                    BackupScreen(backups)
                 } else if (spiceSettings) {
-                    SpiceSettingsScreen(spice, canLock = engine.services?.canUnlock == true)
+                    SpiceSettingsScreen(
+                        spice, canLock = engine.services?.canUnlock == true,
+                        backup = backups?.let { rememberSpiceBackup(it) },
+                        onCleared = { backups?.spiceCleared() },
+                    )
                 } else if (settingsOpen) {
                     var cacheSize by remember { mutableStateOf<String?>(null) }
                     var clearing by remember { mutableStateOf(false) }
@@ -522,6 +535,8 @@ private fun AppContent(engine: WebEngine, spiceSettings: Boolean, setSpiceSettin
                         onSiteSettings = ::openSiteSettings,
                         onSettings = { settingsOpen = true },
                         onDownloads = { openDownloads() },
+                        backup = backups?.summary(),
+                        onBackup = { backupOpen = true },
                         domains = DomainChoices(
                             engine.domain, engine.domains.active, engine.domains.reach,
                             engine.domains.checkedAt, engine.domains.checking,

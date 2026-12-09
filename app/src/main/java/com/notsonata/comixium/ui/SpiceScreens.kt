@@ -71,7 +71,7 @@ import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
 private val Body = TextStyle(fontFamily = Poppins, fontSize = 12.sp)
-private val Small = TextStyle(fontFamily = Poppins, fontSize = 12.sp)
+internal val Small = TextStyle(fontFamily = Poppins, fontSize = 12.sp)
 private val RowTitle = TextStyle(fontFamily = Poppins, fontSize = 14.sp, fontWeight = FontWeight.Medium)
 
 /** "Spice" beside the title while spice mode is on; a switch for it when the top bar button is on. */
@@ -132,11 +132,12 @@ internal fun SpicePrivateAccount(onSettings: () -> Unit) {
  * Changes to what spice pages load with (filter, look, account) reload them.
  */
 @Composable
-fun SpiceSettingsScreen(spice: SpiceMode, canLock: Boolean) {
+fun SpiceSettingsScreen(spice: SpiceMode, canLock: Boolean, backup: SpiceBackupUi? = null, onCleared: () -> Unit = {}) {
     val c = LocalComixColors.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var confirm by remember { mutableStateOf<Confirm?>(null) }
+    var folderChoice by remember { mutableStateOf(false) }
 
     val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
@@ -151,6 +152,11 @@ fun SpiceSettingsScreen(spice: SpiceMode, canLock: Boolean) {
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         scope.launch {
+            // A spice backup (a zip) rather than an exported file: restored like one.
+            val zip = withContext(Dispatchers.IO) {
+                runCatching { context.contentResolver.openInputStream(uri)!!.use { s -> s.readNBytesCompat(2) } }.getOrNull()
+            }?.let { it.size == 2 && it[0] == 'P'.code.toByte() && it[1] == 'K'.code.toByte() } == true
+            if (zip && backup != null) { backup.onRestore(uri); return@launch }
             val text = withContext(Dispatchers.IO) {
                 runCatching {
                     context.contentResolver.openInputStream(uri)!!.use { s ->
@@ -258,18 +264,34 @@ fun SpiceSettingsScreen(spice: SpiceMode, canLock: Boolean) {
             )
         }
         Section("YOUR SPICE DATA") {
+            if (backup != null) {
+                ToggleRow(
+                    Lucide.Refresh, "Back up automatically",
+                    subtitle = if (backup.folder == null) "Choose a folder for the backups first" else "${backup.interval} (More → Backup), with covers and settings",
+                    checked = backup.auto, onChange = backup.onAuto,
+                )
+                LinkRow(
+                    Lucide.Folder, "Backup folder",
+                    subtitle = when {
+                        backup.ownFolder -> "Its own: ${backup.folder}"
+                        backup.folder != null -> "With the app's backups: ${backup.folder}"
+                        else -> "Not chosen"
+                    },
+                ) { folderChoice = true }
+                LinkRow(Lucide.Archive, if (backup.running) "Backing up…" else "Back up now", subtitle = backup.status, chevron = false, onClick = backup.onBackUpNow)
+            }
             LinkRow(Lucide.Download, "Export", subtitle = "Saved titles, history and reading progress, to a file", chevron = false) {
                 exporter.launch("comixium-spice-${LocalDate.now()}.json")
             }
-            LinkRow(Lucide.Upload, "Import", subtitle = "Add a file exported before (merged with what's here)", chevron = false) {
-                importer.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
+            LinkRow(Lucide.Upload, "Import", subtitle = "Add a file exported before, or restore a spice backup (merged with what's here)", chevron = false) {
+                importer.launch(arrayOf("application/json", "text/plain", "application/zip", "application/x-zip-compressed", "application/octet-stream"))
             }
             LinkRow(Lucide.Trash, "Clear spice data", subtitle = "Saved titles, history, progress, and spice mode's login and site data", danger = true, chevron = false) {
                 confirm = Confirm(
                     "Clear spice data?",
                     "Saved titles, history and reading progress are deleted from this phone, and spice mode is signed out of comix. Spice downloads stay (Library → Downloaded, in spice mode). This can't be undone.",
                     "Clear",
-                ) { spice.clearAll() }
+                ) { spice.clearAll(); onCleared() }
             }
         }
         Text(
@@ -277,6 +299,24 @@ fun SpiceSettingsScreen(spice: SpiceMode, canLock: Boolean) {
             style = Small, color = c.text3, modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 14.dp),
         )
         Spacer(Modifier.height(24.dp))
+    }
+
+    backup?.dialogs?.invoke()
+    if (folderChoice && backup != null) {
+        AlertDialog(
+            onDismissRequest = { folderChoice = false },
+            containerColor = c.surface,
+            title = { Text("Where should spice backups go?", style = TextStyle(fontFamily = Poppins, fontSize = 17.sp, fontWeight = FontWeight.SemiBold), color = c.textEmphasis) },
+            text = {
+                Column {
+                    TextButton(onClick = { folderChoice = false; backup.onAppFolder() }) { Text("With the app's backups", color = c.accent) }
+                    TextButton(onClick = { folderChoice = false; backup.onOwnFolder() }) { Text("In a folder of their own…", color = c.accent) }
+                    Text("A folder of their own keeps them apart, e.g. one only you look in.", style = Small, color = c.text3, modifier = Modifier.padding(start = 12.dp))
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { folderChoice = false }) { Text("Cancel", color = c.text2) } },
+        )
     }
 
     confirm?.let { cf ->

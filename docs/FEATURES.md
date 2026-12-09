@@ -44,6 +44,15 @@ Everything Comixium adds on top of comix. The short version is in the [README](.
 - Optionally delete chapters once read, or only download on Wi-Fi
 - Downloading doesn't count as reading: reading progress and history on comix stay as they were
 
+## Backups
+
+- More → Backup: backups to a folder you pick (they outlive the app), by hand or automatically every 12 hours, day, 3 days or week, keeping the newest 3 to 30
+- Each one has the app's settings and what comix keeps on the phone (settings, search history, recently viewed, reader choices), never the login
+- Signed in, your comix follow list as comix itself exports it (CSV, links, MyAnimeList XML); the last one comix gave is kept, so backups made while comix is down still have it
+- Save the follow list to Downloads any time, for comix's Import or another tracker
+- Spice mode's private library, history, progress, covers and settings back up on their own, to the same folder or a separate one
+- Restore from a backup file; Android's own backup leaves out downloads, spice mode and the WebView's data
+
 ## Notifications and updates
 
 - New chapters of the series you follow show up as phone notifications (signed in), checked every few hours in the background
@@ -57,7 +66,7 @@ Everything Comixium adds on top of comix. The short version is in the [README](.
 - Private by default: signed out of comix; Save takes Follow's place, and saved titles, history and the page you stopped on stay on the phone (Library and History show them)
 - Series pages mark the chapters you've read and offer Continue at the page you stopped on
 - Comments and reviews are read-only, and Follow, Rate, likes and bookmarks are hidden
-- Export and import the private library and history as a file
+- Automatic backups of the private library, history, progress and covers, to the app's backup folder or one of their own; export and import by hand too
 - Or use your comix account, or a separate account only for spice mode
 - Optional fingerprint, face or PIN before it turns on or its settings open
 - Screenshots blocked and the app hidden from recent apps while it's on (screenshots can be allowed)

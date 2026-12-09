@@ -59,6 +59,9 @@ fun MoreScreen(
     onSiteSettings: () -> Unit,
     onSettings: () -> Unit,
     onDownloads: () -> Unit = {},
+    /** How backups are set ("Daily, to Documents/Comixium · last 2 hours ago"); null leaves the row out. */
+    backup: String? = null,
+    onBackup: () -> Unit = {},
     /** comix's domains to pick from; null leaves the section out. */
     domains: DomainChoices? = null,
     onDomain: (String) -> Unit = {},
@@ -110,8 +113,9 @@ fun MoreScreen(
             }
         }
         if (spice != null) SpiceMoreSection(spice, onSpiceToggle, onSpiceSettings)
-        Section("OFFLINE") {
+        Section(if (backup != null) "OFFLINE & BACKUP" else "OFFLINE") {
             LinkRow(Lucide.Download, "Downloads", subtitle = "Downloading, and download settings", onClick = onDownloads)
+            if (backup != null) LinkRow(Lucide.Archive, "Backup", subtitle = backup, onClick = onBackup)
         }
         if (domains != null) {
             Section("DOMAIN") {
