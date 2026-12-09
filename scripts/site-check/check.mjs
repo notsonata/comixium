@@ -203,6 +203,12 @@ try {
     const shown = await page.evaluate(href => { document.querySelector(`a[href="${href}"]`)?.click(); return !!document.getElementById('cx-skeleton'); }, titleHref).catch(() => false);
     const swapped = await until(() => page.evaluate(() => !!document.querySelector('.mpage__hero-inner') && !document.getElementById('cx-skeleton')), 15000);
     checkData('Opening a series shows its skeleton at once, until the site draws it (`#turbo-progress-bar`, `#initial-data`)', shown && swapped, JSON.stringify({ shown, swapped: !!swapped }), 'page changes without waiting on the old page');
+    // The series' ids on AniList, MyAnimeList, MangaUpdates, MangaDex and MangaBaka, from the page's
+    // data (`links`: al, mal, mu, md, mb), for backups' tracker files and syncing.
+    const seriesHid = /^\/title\/([A-Za-z0-9]+)-/.exec(titleHref)?.[1];
+    const ids = await until(() => page.evaluate(h => { for (const m of window.__msgs || []) if (m.t === 'titleIds') { const it = m.items.find(i => i.hid === h); if (it) return it; } return null; }, seriesHid), 8000);
+    checkData('A series page names the series\' tracker links (`#initial-data` … `links` al, mal, mu, md, mb)', ids && ids.links && Object.keys(ids.links).some(k => ['al', 'mal', 'mu', 'md', 'mb'].includes(k) && /^https:\/\//.test(ids.links[k])),
+      ids ? JSON.stringify(ids).slice(0, 200) : 'no titleIds message for ' + seriesHid, 'tracker files in backups, MangaBaka sync');
     // Back, then the same series again: from the page script's cache, without fetching it.
     const fetched = () => page.evaluate(href => performance.getEntriesByType('resource').filter(e => new URL(e.name).pathname === href).length, titleHref);
     await page.evaluate(() => history.back());
@@ -390,6 +396,12 @@ try {
         const y = await page.evaluate(() => { window.__cxHold = false; return Math.round(scrollY); });
         check('Next starts the new chapter at the top before the site does', moved && y < 50, `${moved ? 'switched' : 'did not switch'}, y ${y}`, 'Next chapter');
       } else check('Next starts the new chapter at the top before the site does', false, '', 'Next chapter');
+
+      // The reader's Home (`a[aria-label="Home"]`, a pushState to /) in the History tab: the app
+      // shows its Home tab instead, so the bottom bar and the page agree.
+      await page.evaluate(() => { window.__msgs.length = 0; document.querySelector('.rpage-floatctl a[aria-label="Home"]')?.click(); });
+      const root = await until(() => page.evaluate(() => window.__msgs.find(m => m.t === 'tabRoot') || null), 8000);
+      check("The reader's Home tells the app it opened the Home tab's page (`tabRoot` /)", root && root.path === '/', root ? JSON.stringify(root) : 'no message', 'bottom bar follows the page');
     }
 
     // Downloads run collect.js in a page of their own, with every image answered by a placeholder
@@ -688,6 +700,13 @@ try {
     await bc.route(/\/api\/v1\/user\/.+/, r => {
       const u = new URL(r.request().url());
       if (u.pathname === '/api/v1/user/list-backup/export') { asked.push(u.searchParams.get('format')); return r.fulfill({ status: 200, contentType: 'text/plain', body: 'list:' + u.searchParams.get('format') }); }
+      // History and library, two pages each, in the shape comix's lists have (result.items,
+      // result.pagination): checks export.js's paging, not the account's real fields.
+      if ((u.pathname === '/api/v1/user/history' || u.pathname === '/api/v1/user/following-titles') && u.searchParams.get('limit') === '100') {
+        const pg = +u.searchParams.get('page');
+        const items = pg === 1 ? [{ id: 1 }, { id: 2 }] : pg === 2 ? [{ id: 3 }] : [];
+        return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'ok', result: { items, pagination: { current_page: pg, last_page: 2 } } }) });
+      }
       if (u.pathname.includes('export')) asked.push('other:' + u.pathname);
       return r.fulfill({ status: 200, contentType: 'application/json', body: '{"status":"ok","result":{"items":[]}}' });
     });
@@ -699,6 +718,9 @@ try {
     check('Export asks `/api/v1/user/list-backup/export?format=` csv, txt and mal', asked.join(',') === 'csv,txt,mal', asked.join(', ') || 'nothing asked', 'follow list in backups');
     check('export.js gets all three files from the page', got && got.type === 'files' && got.files && got.files.csv === 'list:csv' && got.files.txt === 'list:txt' && got.files.mal === 'list:mal',
       got ? JSON.stringify(got).slice(0, 160) : 'no answer', 'follow list in backups');
+    check('export.js reads every page of the history and library (`/api/v1/user/history`, `/api/v1/user/following-titles`, page & limit)',
+      got && got.history && got.library && got.history.items.length === 3 && got.library.items.length === 3,
+      got ? JSON.stringify({ history: got.history, library: got.library }).slice(0, 200) : 'no answer', 'everything read, in backups');
     await bc.close();
     // Signed out, comix sends the account page elsewhere: the export says so instead of waiting.
     const oc = await browser.newContext({ userAgent: UA, viewport: { width: 412, height: 915 }, isMobile: true });

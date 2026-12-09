@@ -2,8 +2,8 @@
  * Comixium follow list export. Injected only into the hidden page a backup loads: comix's account
  * page, Import / Export / Sync (/user?tab=backup). comix's Export there builds the follow list as a
  * file in the page (CSV, plain links, or MyAnimeList XML) and "downloads" it; this presses Export
- * for each format, keeps the file instead of downloading it, and sends all three to the app.
- * It only exports: nothing on the account changes.
+ * for each format, keeps the file instead of downloading it, and sends all three to the app, with
+ * the account's whole reading history and library. It only reads: nothing on the account changes.
  */
 (function () {
   'use strict';
@@ -58,6 +58,38 @@
 
   var FORMATS = ['csv', 'txt', 'mal'];
 
+  // Everything else the account keeps that its export leaves out: what was read (History) and the
+  // library as the site lists it (folders, progress). The account's own pages ask these addresses
+  // without anything added, so the same requests from here get the same answers. Each list is
+  // read page by page (page, limit, as the site's lists go) until a page comes back empty or the
+  // same as the last one.
+  var PAGE = 100, MAX_PAGES = 200;
+  async function allPages(path) {
+    var out = [], last = '';
+    for (var page = 1; page <= MAX_PAGES; page++) {
+      var r;
+      try {
+        r = await fetch(path + (path.indexOf('?') < 0 ? '?' : '&') + 'limit=' + PAGE + '&page=' + page,
+          { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+      } catch (e) { return { items: out, error: 'network' }; }
+      if (!r.ok) return { items: out, error: String(r.status) };
+      var j = null;
+      try { j = await r.json(); } catch (e) { return { items: out, error: 'not json' }; }
+      var res = j && j.result;
+      var items = res && (Array.isArray(res) ? res : res.items || res.data) || [];
+      if (!items.length) break;
+      var first = JSON.stringify(items[0]);
+      if (first === last) break; // the same page again: the list doesn't page this way
+      last = first;
+      for (var i = 0; i < items.length; i++) out.push(items[i]);
+      var pg = res.pagination || res.meta || null;
+      var lastPage = pg && (pg.last_page || pg.lastPage || pg.total_pages || pg.totalPages);
+      if (lastPage && page >= lastPage) break;
+      if (pg && (pg.has_more === false || pg.hasMore === false || pg.next === null)) break;
+    }
+    return { items: out };
+  }
+
   async function run() {
     // The account page, or the site sending a signed-out visitor elsewhere.
     var start = await until(function () {
@@ -82,7 +114,9 @@
       files[f] = await blob.text();
       await until(function () { var b = exportButton(); return b && !b.disabled; }, 10000);
     }
-    post({ type: 'files', files: files, account: account() });
+    var history = await allPages('/api/v1/user/history');
+    var library = await allPages('/api/v1/user/following-titles');
+    post({ type: 'files', files: files, account: account(), history: history, library: library });
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { run(); });

@@ -15,7 +15,10 @@ import androidx.core.content.edit
 import com.notsonata.comixium.BuildConfig
 import com.notsonata.comixium.MainActivity
 import com.notsonata.comixium.backup.BackupFormat.Kind
+import com.notsonata.comixium.spice.SpiceData
 import com.notsonata.comixium.spice.SpiceMode
+import com.notsonata.comixium.web.Site
+import com.notsonata.comixium.web.cookieManagerFor
 import com.notsonata.comixium.web.WebEngine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -170,7 +173,33 @@ class Backups(private val app: Context, private val prefs: SharedPreferences, pr
                 }
             }
         }
-        follow?.files?.forEach { (ext, bytes) -> parts[BackupFormat.FOLLOWS + "manga-list.$ext"] = bytes }
+        follow?.files?.forEach { (n, bytes) -> parts[BackupFormat.FOLLOWS + n] = bytes }
+        // For trackers: each title with its ids on AniList, MyAnimeList, MangaUpdates, MangaDex and
+        // MangaBaka (from comix's pages; the ones not seen yet looked up, a few each time).
+        val base = "https://$domain"
+        when (kind) {
+            Kind.APP -> follow?.let { f ->
+                val links = f.files["manga-list.txt"]?.toString(Charsets.UTF_8)?.lines()?.map { it.trim() }
+                    ?.filter { it.startsWith("http") && "/title/" in it }.orEmpty()
+                lookUpIds(engine.titleIds, links.map { "/title/" + it.substringAfter("/title/").substringBefore('?') }, null)
+                val rows = links.map { l -> l to engine.titleIds.get(hidOf(l)) }
+                parts[BackupFormat.TRACKERS + "library-ids.csv"] = TrackerExport.idsCsv(rows).toByteArray()
+                parts[BackupFormat.TRACKERS + "library-ids.json"] = TrackerExport.idsJson(rows).toByteArray()
+            }
+            Kind.SPICE -> {
+                val data = SpiceData.fromJson(engine.spice.exportJson()) ?: SpiceData()
+                val store = engine.spiceTitleIds
+                if (engine.spice.supported) {
+                    lookUpIds(store, (data.history.map { it.slug } + data.library.map { it.slug }).distinct().map { "/title/$it" }, SpiceMode.PROFILE)
+                }
+                val entries = TrackerExport.spiceEntries(data, base) { store.get(it) }
+                parts[BackupFormat.TRACKERS + "library.csv"] = TrackerExport.libraryCsv(entries).toByteArray()
+                parts[BackupFormat.TRACKERS + "library.json"] = TrackerExport.libraryJson(entries).toByteArray()
+                parts[BackupFormat.TRACKERS + "history.csv"] = TrackerExport.historyCsv(data, base).toByteArray()
+                parts[BackupFormat.TRACKERS + "history.json"] = TrackerExport.historyJson(data, base).toByteArray()
+                parts[BackupFormat.TRACKERS + "myanimelist.xml"] = TrackerExport.malXml(entries).toByteArray()
+            }
+        }
         val at = System.currentTimeMillis()
         val manifest = BackupFormat.Manifest(
             kind, BackupFormat.FORMAT, at, BuildConfig.VERSION_NAME,
@@ -224,8 +253,57 @@ class Backups(private val app: Context, private val prefs: SharedPreferences, pr
         return s
     }
 
+    private fun hidOf(link: String) = link.substringAfter("/title/").substringBefore('-').substringBefore('/')
+
+    /**
+     * Looks up the ids of titles in [paths] ("/title/<slug>") not seen on a page yet, from their comix
+     * page, at most [LOOKUPS] at a time and politely spaced; the rest wait for the next backup.
+     */
+    private suspend fun lookUpIds(store: TitleIds, paths: List<String>, profile: String?) {
+        if (!engine.connectivity.online) return
+        withContext(Dispatchers.IO) {
+            val missing = paths.filter { !store.has(hidOf(it)) }.take(LOOKUPS)
+            val agent = runCatching { android.webkit.WebSettings.getDefaultUserAgent(app) }.getOrDefault("Mozilla/5.0 (Linux; Android)")
+            for (path in missing) {
+                val url = Site.url(engine.domain, path)
+                val cookies = runCatching { cookieManagerFor(profile).getCookie(url) }.getOrNull()
+                val html = runCatching {
+                    val c = (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply {
+                        connectTimeout = 10_000
+                        readTimeout = 15_000
+                        setRequestProperty("User-Agent", agent)
+                        setRequestProperty("Accept", "text/html")
+                        if (cookies != null) setRequestProperty("Cookie", cookies)
+                    }
+                    try {
+                        if (c.responseCode != 200) null
+                        else c.inputStream.use { s -> String(s.readNBytesCompat(MAX_PAGE), Charsets.UTF_8) }
+                    } finally { c.disconnect() }
+                }.getOrNull() ?: break // comix not answering (or checking the browser): try again next time
+                val ids = TrackerExport.idsInPage(html, hidOf(path)) ?: break
+                store.put(hidOf(path), ids)
+                delay(LOOKUP_GAP_MS)
+            }
+            store.save()
+        }
+    }
+
+    private fun java.io.InputStream.readNBytesCompat(max: Int): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        val buf = ByteArray(16 * 1024)
+        while (out.size() < max) {
+            val n = read(buf, 0, minOf(buf.size, max - out.size()))
+            if (n < 0) break
+            out.write(buf, 0, n)
+        }
+        return out.toByteArray()
+    }
+
     /** Spice data was cleared: its kept follow list goes too. */
-    fun spiceCleared() = follows.forget(SpiceMode.PROFILE)
+    fun spiceCleared() {
+        follows.forget(SpiceMode.PROFILE)
+        engine.spiceTitleIds.clear()
+    }
 
     // --- Restoring -----------------------------------------------------------------------------
 
@@ -311,6 +389,9 @@ class Backups(private val app: Context, private val prefs: SharedPreferences, pr
         private const val HOUR = 60 * 60 * 1000L
         private const val MAX_COVER = 2L * 1024 * 1024
         private const val STORAGE_SETTLE_MS = 6_000L
+        private const val LOOKUPS = 40
+        private const val LOOKUP_GAP_MS = 400L
+        private const val MAX_PAGE = 3 * 1024 * 1024
 
         val INTERVALS = listOf(12, 24, 72, 168)
         val KEEPS = listOf(3, 7, 14, 30)

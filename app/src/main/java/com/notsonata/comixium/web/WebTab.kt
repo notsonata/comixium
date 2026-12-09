@@ -428,6 +428,16 @@ class WebTab(
             engine.services?.onImageView(src, o.optString("title").take(200), o.optString("caption").take(100), profile)
             return
         }
+        if (PageState.type(json) == "titleIds") {
+            val o = runCatching { org.json.JSONObject(json) }.getOrNull() ?: return
+            o.optJSONArray("items")?.let { engine.onTitleIds(spice, it) }
+            return
+        }
+        if (PageState.type(json) == "tabRoot") {
+            val o = runCatching { org.json.JSONObject(json) }.getOrNull() ?: return
+            engine.tabRoot = WebEngine.TabRoot(this, o.optString("path").take(100))
+            return
+        }
         if (PageState.type(json) == "appTab") {
             val o = runCatching { org.json.JSONObject(json) }.getOrNull() ?: return
             o.optString("tab").takeIf { it == "library" || it == "history" }?.let { engine.tabRequest = it }

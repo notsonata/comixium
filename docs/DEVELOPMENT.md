@@ -124,6 +124,19 @@ that writes to the account is let through. The last good export is kept in
 check draws the account page for a made-up user (the page shell with `"page":"user"`) to check the
 tabs and the export address.
 
+After the export, `export.js` reads the account's History (`/api/v1/user/history`) and library
+(`/api/v1/user/following-titles`) page by page (`page`, `limit=100`; stops on an empty page, a
+repeat of the last one, or `pagination.last_page`), from the page itself: the account pages ask
+those addresses without the signature comix's catalog requests carry, so the same requests work.
+They're kept raw (`comix/history.json`, `library.json`) and flattened to CSV with every field found
+(`TrackerExport.flatten`), since their fields aren't known here.
+
+Tracker ids (`TitleIds`, per profile, `files/backup/ids-*.json`): the page script sends each title
+it finds in a page's `#initial-data` with its `links` (al, mal, mu, md, mb); a backup looks up up to
+40 missing ones from their series pages (`TrackerExport.idsInPage`). `trackers/` has the follow
+list's ids, and for spice mode the library, history and MyAnimeList XML (`TrackerExport`; progress
+is the last chapter opened, minus one if it was left before the end).
+
 Restoring puts the settings back, merges the site data into page storage (the login stays), adds
 spice data like Import does, and restarts the app after a few seconds (page storage reaches disk a
 few seconds after a write). Android's own backup (`backup_rules.xml`, `data_extraction_rules.xml`)
@@ -158,6 +171,10 @@ part; set from the reader settings' Chapters section):
    turning the lock off too `=none` (`ReaderPrefs.LOCK`/`NONE`, never a group). The site reads its
    lock (`rpage.lockGroup`) from page storage as its reader mounts, so the page script sets it for
    the series on every address change, before the reader draws (`seriesLock`).
+
+**Tabs follow the page.** The page script reports a pushState (a tap; redirects replace) to an app
+tab's start page (`/`, `/browse`, `/user?tab=titles`, `/user?tab=history`) as `tabRoot`; the app
+shows that tab at its start, sends the tab the page was in back a step, and Back returns there.
 
 **Sheets.** With mobile optimizations, small dialogs are bottom sheets and comments a drawer, pulled
 down to close. The touchmove listener that can cancel the scroll is on the sheets only (`armSheets`):

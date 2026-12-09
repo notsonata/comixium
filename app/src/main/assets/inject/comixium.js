@@ -1532,9 +1532,33 @@
     };
   }
   var last = '';
+  // --- Tracker ids: the titles a page lists, with their AniList, MyAnimeList, MangaUpdates,
+  // MangaDex and MangaBaka links (the page's data, `links`), for backups' tracker files and sync.
+  function reportIds() {
+    var el = document.getElementById('initial-data');
+    if (!el || el.__cxIds === location.pathname) return;
+    el.__cxIds = location.pathname;
+    var data;
+    try { data = JSON.parse(el.textContent || ''); } catch (e) { return; }
+    var out = [], seen = {};
+    (function walk(o, depth) {
+      if (!o || typeof o !== 'object' || depth > 8 || out.length >= 200) return;
+      if (Array.isArray(o)) { for (var i = 0; i < o.length; i++) walk(o[i], depth + 1); return; }
+      if (typeof o.hid === 'string' && o.links && typeof o.links === 'object' && !Array.isArray(o.links) && !seen[o.hid]) {
+        seen[o.hid] = 1;
+        var l = {};
+        ['al', 'mal', 'mu', 'md', 'mb'].forEach(function (k) { if (typeof o.links[k] === 'string') l[k] = o.links[k].slice(0, 200); });
+        out.push({ hid: o.hid, links: l });
+      }
+      for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k) && k !== 'links') walk(o[k], depth + 1);
+    })(data && (data.queries || data), 0);
+    if (out.length) post({ t: 'titleIds', items: out });
+  }
+
   function report() {
     if (!document.documentElement) return;
     armSheets();
+    reportIds();
     applyZoom();
     applyControls();
     fixHover();
@@ -1635,10 +1659,20 @@
     })();
     return true;
   }
+  // A page opened by a tap (pushState; redirects replace) that is one of the app tabs' start pages:
+  // the app shows that tab instead (the reader's Home in the History tab goes to the Home tab).
+  var TAB_ROOTS = ['/', '/browse', '/user?tab=titles', '/user?tab=history'];
+  function tabRootCheck() {
+    var path = location.pathname.replace(/\/+$/, '') || '/';
+    if (path === '/home') path = '/';
+    var here = path + location.search;
+    if (TAB_ROOTS.indexOf(here) >= 0) post({ t: 'tabRoot', path: here });
+  }
   ['pushState', 'replaceState'].forEach(function (m) {
     var orig = history[m];
     history[m] = function () {
       var r = orig.apply(this, arguments);
+      if (m === 'pushState') tabRootCheck();
       chapterStepped();
       seriesLock(); // before the site draws a reader for the new address
       // The router names each page it shows (history.state.id); kept with the cached page.
