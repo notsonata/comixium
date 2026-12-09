@@ -2,7 +2,17 @@
 
 Each section becomes the notes of the GitHub release for that version.
 
-## 2.0.1
+## 2.1.0
+
+Backups:
+
+- More → Backup makes backups to a folder you pick (Documents works), so they stay when the app is uninstalled: by hand, or automatically every 12 hours, day, 3 days or week, when the battery isn't low. The newest 3, 7, 14 or 30 stay; nothing else in the folder is touched
+- A backup is one zip: the app's settings, what comix keeps on the phone (its settings, search history, recently viewed, reader choices) and, signed in, the comix follow list as comix itself exports it (CSV, the titles' links, MyAnimeList XML). It has a short note on what's inside, for opening it without the app
+- comix keeps the follow list on its servers, so each backup asks comix for it and keeps the last one it got: a backup made while comix is down, or after it's gone, still carries it with its date. More → Backup → Save it to Downloads hands it to comix's own Import or another tracker
+- Spice mode backs up its private library, history, progress, covers, settings and site data on its own (Spice settings), automatically too, to the app's backup folder or one of its own; with a separate spice account, its follow list as well
+- Restore from More → Backup (spice backups from Spice settings → Import, which still takes exported files). The app restarts to finish; the login isn't in a backup and stays as it is
+- No login, password or downloaded chapters go in a backup
+- Android's own backup (Google account) now leaves out downloaded chapters, spice data and the WebView's data. With downloads over its 25 MB limit it backed up nothing at all; now the app's settings go
 
 Domains:
 
@@ -20,16 +30,6 @@ Downloads:
 - Signed in, a downloaded chapter open when comix goes down reopens from the phone, so the reader tracks the page again (it stayed on page 1 waiting for the account's state) and comments come from what was saved
 - The site's error messages ("Http Error", "Down for maintenance") are hidden while comix is down, as they already were offline; up to a dozen could pile up while reading a chapter
 - The Downloads screen says "Waiting for comix to come back" instead of waiting for a connection while comix is down
-
-Backups:
-
-- More → Backup makes backups to a folder you pick (Documents works), so they stay when the app is uninstalled: by hand, or automatically every 12 hours, day, 3 days or week, when the battery isn't low. The newest 3, 7, 14 or 30 stay; nothing else in the folder is touched
-- A backup is one zip: the app's settings, what comix keeps on the phone (its settings, search history, recently viewed, reader choices) and, signed in, the comix follow list as comix itself exports it (CSV, the titles' links, MyAnimeList XML). It has a short note on what's inside, for opening it without the app
-- comix keeps the follow list on its servers, so each backup asks comix for it and keeps the last one it got: a backup made while comix is down, or after it's gone, still carries it with its date. More → Backup → Save it to Downloads hands it to comix's own Import or another tracker
-- Spice mode backs up its private library, history, progress, covers, settings and site data on its own (Spice settings), automatically too, to the app's backup folder or one of its own; with a separate spice account, its follow list as well
-- Restore from More → Backup (spice backups from Spice settings → Import, which still takes exported files). The app restarts to finish; the login isn't in a backup and stays as it is
-- No login, password or downloaded chapters go in a backup
-- Android's own backup (Google account) now leaves out downloaded chapters, spice data and the WebView's data. With downloads over its 25 MB limit it backed up nothing at all; now the app's settings go
 
 Reader:
 
