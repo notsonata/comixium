@@ -147,7 +147,13 @@ fun DownloadsScreen(downloads: ChapterDownloads, onOpenDownloaded: () -> Unit) {
         }
     }
     if (confirmDeleteAll) {
-        ConfirmDelete("Delete every downloaded chapter?", onConfirm = { confirmDeleteAll = false; downloads.deleteAll() }, onDismiss = { confirmDeleteAll = false })
+        EraseDialog(
+            "Delete every downloaded chapter?",
+            summary?.let { "${it.first} chapters, ${size(it.second)}, are deleted from this phone. Reading them again needs a connection and downloading them again." }
+                ?: "They're deleted from this phone. Reading them again needs a connection and downloading them again.",
+            "Slide to delete all",
+            onConfirm = { downloads.deleteAll() }, onDismiss = { confirmDeleteAll = false },
+        )
     }
 }
 
@@ -258,6 +264,7 @@ fun DownloadedScreen(
         }
     }
     var confirm by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
+    var confirmSeries by remember { mutableStateOf(false) }
     fun size(b: Long) = Formatter.formatShortFileSize(context, b)
     val inProgress = downloads.queue.size + downloads.walks.size
 
@@ -306,7 +313,7 @@ fun DownloadedScreen(
                         TextButton(onClick = { onOpenSeriesPage(seriesSlug) }) { Text("Series page", color = c.accent) }
                         Spacer(Modifier.weight(1f))
                         if (list.isNotEmpty()) {
-                            TextButton(onClick = { confirm = "Delete every downloaded chapter of this series?" to { downloads.deleteSeries(seriesSlug) } }) {
+                            TextButton(onClick = { confirmSeries = true }) {
                                 Text("Delete all", color = c.danger)
                             }
                         }
@@ -337,6 +344,15 @@ fun DownloadedScreen(
     }
     confirm?.let { (question, action) ->
         ConfirmDelete(question, onConfirm = { confirm = null; action() }, onDismiss = { confirm = null })
+    }
+    if (confirmSeries) {
+        val n = chapters?.size ?: 0
+        EraseDialog(
+            "Delete every downloaded chapter of this series?",
+            "$n downloaded chapter${if (n == 1) "" else "s"}, ${size(chapters?.sumOf { it.bytes } ?: 0L)}, are deleted from this phone.",
+            "Slide to delete",
+            onConfirm = { seriesSlug?.let(downloads::deleteSeries) }, onDismiss = { confirmSeries = false },
+        )
     }
 }
 

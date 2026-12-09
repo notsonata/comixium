@@ -11,6 +11,10 @@ Backups:
 - Spice mode's backups add its library and history as JSON and CSV (status, chapters read, last chapter and page, those ids) and a MyAnimeList XML file for a tracker's import (AniList: Settings → Import); titles without a MyAnimeList id are only in the JSON and CSV
 - The ids come from comix's own pages as they're browsed; each backup looks up up to 40 of the missing ones
 
+Erasing:
+
+- Clear spice data, Delete all downloads and deleting all of a series' downloads ask first, say what goes (how many chapters and how much space), and only go ahead once a slider is dragged all the way across, so a stray tap can't erase anything. Removing a single chapter or title still asks with a button
+
 Tabs:
 
 - A link in one tab to another tab's page opens that tab instead: the reader's Home in the History tab shows the Home tab (the bottom bar said History while showing the home page), and the account page's own History or Titles links open those tabs. The tab left goes back to where it was, and Back returns to it

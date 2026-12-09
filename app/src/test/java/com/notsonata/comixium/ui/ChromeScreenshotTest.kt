@@ -168,6 +168,21 @@ class ChromeScreenshotTest {
         }
     }
 
+    /** Erasing asks first, then wants the slider dragged across (here half way). */
+    @Test fun eraseDialog() = shot("erase_dialog") {
+        Box(Modifier.fillMaxSize().background(Color(0x99000000)), contentAlignment = Alignment.Center) {
+            Column(Modifier.padding(24.dp).clip(RoundedCornerShape(28.dp)).background(ComixColors().surface).padding(24.dp)) {
+                androidx.compose.material3.Text("Clear spice data?", color = ComixColors().textEmphasis)
+                androidx.compose.foundation.layout.Spacer(Modifier.size(12.dp))
+                EraseBody(
+                    "Saved titles, history and reading progress are deleted from this phone, and spice mode is signed out of comix. " +
+                        "Spice downloads stay (Library → Downloaded, in spice mode). This can't be undone.",
+                    "Slide to clear",
+                ) {}
+            }
+        }
+    }
+
     @Test fun libraryLoggedOut() = shot("library_login_prompt") {
         Frame(ComixColors(), {
             ComixTopBar("Library", showBack = false, showBrand = false, auth = AuthState.LOGGED_OUT, {}, {}, {}, {})
