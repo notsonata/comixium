@@ -26,6 +26,8 @@ object MangaBakaPlan {
     const val SCOPES = "openid profile library.read library.write offline_access"
     /** MangaBaka takes up to 100 entries per batch. */
     const val BATCH = 100
+    /** The list spice titles go on, made when it isn't there. */
+    const val SPICE_LIST = "Comixium: Spice"
 
     // --- Signing in ------------------------------------------------------------------------------
 
@@ -124,13 +126,31 @@ object MangaBakaPlan {
 
     fun stamp(l: Local) = "${l.state}|${l.progress}"
 
-    /** The body of POST /v1/my/library/batch. */
-    fun batchBody(writes: List<Write>): String = JSONArray(writes.map { w ->
+    /**
+     * The body of POST /v1/my/library/batch. New entries go on [list] (`lists` replaces an entry's
+     * lists, so it's only sent for entries made here; ones already there are put on it one by one).
+     */
+    fun batchBody(writes: List<Write>, list: Int? = null): String = JSONArray(writes.map { w ->
         JSONObject().put("series_id", w.series).apply {
             w.state?.let { put("state", it) }
             w.progress?.let { put("progress_chapter", it) }
             w.private?.let { put("is_private", it) }
             w.startDate?.let { put("start_date", it) }
+            if (w.isCreate && list != null) put("lists", JSONArray(listOf(list)))
         }
     }).toString()
+
+    // --- The spice list --------------------------------------------------------------------------
+
+    /** The id of the list called [name] in /v2/my/library/lists, or null. */
+    fun listId(json: String, name: String = SPICE_LIST): Int? = runCatching {
+        val a = JSONObject(json).optJSONArray("data") ?: return null
+        (0 until a.length()).mapNotNull { a.optJSONObject(it) }
+            .firstOrNull { it.optString("name").trim().equals(name, ignoreCase = true) }?.optInt("id", 0)?.takeIf { it > 0 }
+    }.getOrNull()
+
+    fun newListBody(private: Boolean, name: String = SPICE_LIST): String = JSONObject().put("name", name).put("is_private", private).toString()
+
+    /** The id of a list just made (POST /v2/my/library/lists). */
+    fun createdListId(json: String): Int? = runCatching { JSONObject(json).getJSONObject("data").optInt("id", 0).takeIf { it > 0 } }.getOrNull()
 }

@@ -59,6 +59,11 @@ fun MoreScreen(
     onSiteSettings: () -> Unit,
     onSettings: () -> Unit,
     onDownloads: () -> Unit = {},
+    /** In private spice mode: how MangaBaka sync stands ("Signed in as … · 12 titles up to date"); null outside it. */
+    sync: String? = null,
+    onSync: () -> Unit = {},
+    /** Spice entries sync to MangaBaka by themselves (shown on spice mode's row). */
+    spiceSync: Boolean = false,
     /** How backups are set ("Daily, to Documents/Comixium · last 2 hours ago"); null leaves the row out. */
     backup: String? = null,
     onBackup: () -> Unit = {},
@@ -97,8 +102,6 @@ fun MoreScreen(
                 LinkRow(Lucide.User, "Profile") { onOpen("/user") }
                 LinkRow(Lucide.Layers, "My collections") { onOpen("/user?tab=collections") }
                 LinkRow(Lucide.Settings, "Account settings") { onOpen("/user?tab=settings") }
-                // comix's own: MangaBaka and AniList sync of what this account reads, imports, exports.
-                LinkRow(Lucide.Refresh, "Import / Export / Sync", subtitle = "comix's MangaBaka and AniList sync, list import and export") { onOpen("/user?tab=backup") }
                 if (spiceOn && spice!!.account == SpiceMode.Account.MAIN) {
                     // Signing out here would sign the app's own pages out too (it's the same login).
                     LinkRow(Lucide.Flame, "Spice mode uses your comix account", subtitle = "Change it in spice settings", onClick = onSpiceSettings)
@@ -114,7 +117,19 @@ fun MoreScreen(
                 LinkRow(Lucide.UserPlus, "Create an account", onClick = onRegister)
             }
         }
-        if (spice != null) SpiceMoreSection(spice, onSpiceToggle, onSpiceSettings)
+        if (spice != null) SpiceMoreSection(spice, onSpiceToggle, onSpiceSettings, syncing = spiceSync)
+        // Syncing what's read to trackers: the app's own for private spice reading (shown only in spice
+        // mode), else comix's own for the account (its Import / Export / Sync page).
+        Section("SYNC") {
+            when {
+                spiceOn && spice!!.private && sync != null -> LinkRow(Lucide.Refresh, "MangaBaka", subtitle = sync, onClick = onSync)
+                auth == AuthState.LOGGED_IN -> LinkRow(
+                    Lucide.Refresh, "MangaBaka and AniList",
+                    subtitle = "comix syncs what you read; also list import and export",
+                ) { onOpen("/user?tab=backup") }
+                else -> LinkRow(Lucide.Refresh, "MangaBaka and AniList", subtitle = "Log in to comix to sync what you read", onClick = onLogin)
+            }
+        }
         Section(if (backup != null) "OFFLINE & BACKUP" else "OFFLINE") {
             LinkRow(Lucide.Download, "Downloads", subtitle = "Downloading, and download settings", onClick = onDownloads)
             if (backup != null) LinkRow(Lucide.Archive, "Backup", subtitle = backup, onClick = onBackup)

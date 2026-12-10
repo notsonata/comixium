@@ -184,7 +184,11 @@ reads the entries in batches of 100 (`GET /v1/my/library/batch?series_id=..`), a
 moves forward (`POST /v1/my/library/batch`): new entries (private unless turned off), more chapters,
 plan to read → reading. What was sent is remembered per series, so unchanged titles aren't asked
 about again. It runs a minute after spice data changes (`WebEngine.onSpiceData`), on Sync now, and
-after connecting. Rate limit: 180 requests a minute; a 429 is retried once after `Retry-After`.
+after connecting. Synced titles go on a "Comixium: Spice" list (`/v2/my/library/lists`: found by
+name, else made, private like the entries): new entries name it in the batch (`lists`, which
+replaces an entry's lists, so only for entries made here), others are put on it one by one
+(`PUT /v2/my/library/{series}/lists/{list}`, 350 ms apart). The screen is More → Sync, shown only in
+private spice mode (closed when that ends); outside it More's Sync row opens comix's own sync. Rate limit: 180 requests a minute; a 429 is retried once after `Retry-After`.
 
 **Tabs follow the page.** The page script reports a pushState (a tap; redirects replace) to an app
 tab's start page (`/`, `/browse`, `/user?tab=titles`, `/user?tab=history`) as `tabRoot`; the app

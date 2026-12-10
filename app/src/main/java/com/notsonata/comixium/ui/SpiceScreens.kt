@@ -76,7 +76,7 @@ private val RowTitle = TextStyle(fontFamily = Poppins, fontSize = 14.sp, fontWei
 
 /** "Spice" beside the title while spice mode is on; a switch for it when the top bar button is on. */
 @Composable
-fun SpiceTag(onClick: (() -> Unit)?) {
+fun SpiceTag(onClick: (() -> Unit)?, syncing: Boolean = false) {
     val c = LocalComixColors.current
     Row(
         Modifier
@@ -84,19 +84,26 @@ fun SpiceTag(onClick: (() -> Unit)?) {
             .clip(RoundedCornerShape(999.dp))
             .background(c.accent.copy(alpha = 0.16f))
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .semantics { contentDescription = if (onClick != null) "Spice mode on. Turn off" else "Spice mode on" }
+            .semantics {
+                contentDescription = (if (syncing) "Spice mode on, syncing to MangaBaka" else "Spice mode on") + if (onClick != null) ". Turn off" else ""
+            }
             .padding(horizontal = 9.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Lucide.Flame, null, tint = c.accent, modifier = Modifier.size(14.dp))
         Spacer(Modifier.width(4.dp))
         Text("Spice", style = TextStyle(fontFamily = Poppins, fontSize = 12.sp, fontWeight = FontWeight.SemiBold), color = c.accent)
+        // Spice entries sync to MangaBaka by themselves.
+        if (syncing) {
+            Spacer(Modifier.width(4.dp))
+            Icon(Lucide.Refresh, null, tint = c.accent, modifier = Modifier.size(12.dp))
+        }
     }
 }
 
 /** More's spice mode rows: the switch and its settings (or why it isn't available). */
 @Composable
-internal fun SpiceMoreSection(spice: SpiceMode, onToggle: (Boolean) -> Unit, onSettings: () -> Unit) {
+internal fun SpiceMoreSection(spice: SpiceMode, onToggle: (Boolean) -> Unit, onSettings: () -> Unit, syncing: Boolean = false) {
     Section("SPICE MODE") {
         if (!spice.supported) {
             LinkRow(
@@ -108,7 +115,7 @@ internal fun SpiceMoreSection(spice: SpiceMode, onToggle: (Boolean) -> Unit, onS
         }
         ToggleRow(
             Lucide.Flame, "Spice mode",
-            subtitle = "A private session for adult titles",
+            subtitle = if (spice.on && syncing) "A private session for adult titles · syncing to MangaBaka" else "A private session for adult titles",
             checked = spice.on, onChange = onToggle,
         )
         LinkRow(Lucide.Sliders, "Spice settings", subtitle = "Account, look, privacy, backup", onClick = onSettings)
@@ -132,7 +139,7 @@ internal fun SpicePrivateAccount(onSettings: () -> Unit) {
  * Changes to what spice pages load with (filter, look, account) reload them.
  */
 @Composable
-fun SpiceSettingsScreen(spice: SpiceMode, canLock: Boolean, backup: SpiceBackupUi? = null, mangabaka: MangaBakaUi? = null, onCleared: () -> Unit = {}) {
+fun SpiceSettingsScreen(spice: SpiceMode, canLock: Boolean, backup: SpiceBackupUi? = null, onCleared: () -> Unit = {}) {
     val c = LocalComixColors.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -261,35 +268,6 @@ fun SpiceSettingsScreen(spice: SpiceMode, canLock: Boolean, backup: SpiceBackupU
                 checked = !spice.allowScreenshots || (recentsOwn && spice.hideRecents),
                 enabled = spice.allowScreenshots && recentsOwn,
                 onChange = spice::updateHideRecents,
-            )
-        }
-        // Private only: with a comix account, spice reading goes there, and comix's own sync applies.
-        if (mangabaka != null && spice.account == SpiceMode.Account.PRIVATE) {
-            Section("MANGABAKA") {
-                val mb = mangabaka
-                if (mb.account == null) {
-                    LinkRow(
-                        Lucide.Link, if (mb.connecting) "Connecting…" else "Connect MangaBaka",
-                        subtitle = mb.status.ifBlank { "Sync what spice mode reads to your MangaBaka library" },
-                        onClick = mb.onConnect,
-                    )
-                } else {
-                    ToggleRow(Lucide.Refresh, "Sync automatically", subtitle = "A minute after reading, when online", checked = mb.autoSync, onChange = mb.onAuto)
-                    ToggleRow(
-                        Lucide.EyeOff, "Add titles as private",
-                        subtitle = "New entries on MangaBaka are private; ones already there keep their setting",
-                        checked = mb.privateEntries, onChange = mb.onPrivate,
-                    )
-                    LinkRow(Lucide.Upload, if (mb.running) "Syncing…" else "Sync now", subtitle = mb.status.ifBlank { "Not synced yet" }, chevron = false, onClick = mb.onSyncNow)
-                    LinkRow(Lucide.LogOut, "Disconnect MangaBaka", subtitle = "Signed in as ${mb.account}", danger = true, chevron = false) {
-                        confirm = Confirm("Disconnect MangaBaka?", "Spice reading stops going to MangaBaka. What's already there stays.", "Disconnect") { mb.onDisconnect() }
-                    }
-                }
-            }
-            Text(
-                "Only spice mode syncs from here: its reading never reaches comix. Chapters read only ever go up on MangaBaka, and nothing is removed there. " +
-                    "Titles comix doesn't link to MangaBaka, AniList or MyAnimeList can't be matched.",
-                style = Small, color = c.text3, modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 8.dp),
             )
         }
         Section("YOUR SPICE DATA") {
@@ -564,18 +542,3 @@ private fun java.io.InputStream.readNBytesCompat(n: Int): ByteArray {
     return out.toByteArray()
 }
 
-/** MangaBaka sync as Spice settings shows it (a plain holder, so it can be drawn without the app). */
-class MangaBakaUi(
-    /** Signed in as; null when not connected. */
-    val account: String?,
-    val connecting: Boolean,
-    val autoSync: Boolean,
-    val privateEntries: Boolean,
-    val status: String,
-    val running: Boolean,
-    val onConnect: () -> Unit = {},
-    val onAuto: (Boolean) -> Unit = {},
-    val onPrivate: (Boolean) -> Unit = {},
-    val onSyncNow: () -> Unit = {},
-    val onDisconnect: () -> Unit = {},
-)
