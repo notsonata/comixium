@@ -13,10 +13,12 @@ Backups:
 
 MangaBaka:
 
-- Spice mode can sync to a MangaBaka library (Spice settings → MangaBaka → Connect): sign in with MangaBaka in the browser, and every title spice mode reads or saves goes there, a minute after reading, with the chapters read
+- Spice mode can sync to a MangaBaka library (More → Sync, in spice mode → Connect MangaBaka): sign in with MangaBaka in the browser, and with "Sync spice entries automatically" on, every title spice mode reads or saves goes there a minute after reading, with the chapters read
+- Synced spice titles go on a "Comixium: Spice" list on MangaBaka, made when it isn't there (private like the entries); titles already in the MangaBaka library are added to it too
+- While spice entries sync by themselves, spice mode says so: a sync mark on the Spice tag in the top bar, and on More's spice mode row
 - New entries are private by default; ones already on MangaBaka keep their setting. Chapters read only ever go up, "plan to read" becomes "reading" once a chapter is opened, and nothing is removed from MangaBaka
 - Titles are matched by comix's own link to MangaBaka, or through their AniList or MyAnimeList id; ones comix doesn't link anywhere can't be matched, and the sync says how many
-- Only private spice mode syncs from the app: a comix account (yours, or a separate one in spice mode) has comix's own MangaBaka and AniList sync, now one tap away in More → Import / Export / Sync
+- More has a Sync section: in private spice mode it opens the MangaBaka sync; otherwise it opens comix's own MangaBaka and AniList sync for your account (its Import / Export / Sync page), or asks to log in. Nothing of spice mode shows there outside it
 - The MangaBaka sign-in stays on the phone in its own file, left out of every backup; Clear spice data disconnects it
 
 Erasing:

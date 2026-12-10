@@ -70,6 +70,8 @@ fun ComixTopBar(
     onSection: (Int) -> Unit = {},
     /** Spice mode is on: a "Spice" tag beside the actions. */
     spiceOn: Boolean = false,
+    /** Spice entries sync to MangaBaka by themselves: the tag says so. */
+    spiceSync: Boolean = false,
     /** The top bar's spice switch (a spice setting), or null for none. */
     onSpiceToggle: (() -> Unit)? = null,
     /** False hides Log in, the bell and the account icon (spice mode's private reading). */
@@ -136,7 +138,7 @@ fun ComixTopBar(
         }
         // The actions sit close together (compact 40dp buttons); the account is in More.
         Row(horizontalArrangement = Arrangement.spacedBy(0.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (spiceOn) SpiceTag(onSpiceToggle)
+            if (spiceOn) SpiceTag(onSpiceToggle, syncing = spiceSync)
             else if (onSpiceToggle != null) ActionIcon(Lucide.Flame, "Turn on spice mode", onSpiceToggle)
             if (onSearch != null) ActionIcon(Lucide.Search, "Search", onSearch)
             if (onShare != null) ActionIcon(Lucide.Share, "Share", onShare)

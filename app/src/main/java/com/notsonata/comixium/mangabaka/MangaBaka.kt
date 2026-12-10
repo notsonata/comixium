@@ -51,6 +51,13 @@ class MangaBaka(private val app: Context, private val engine: WebEngine) {
     var running by mutableStateOf(false); private set
     var connecting by mutableStateOf(false); private set
 
+    /** Spice entries sync by themselves: what spice mode shows (its tag, More) while on. */
+    val syncActive: Boolean get() = account != null && autoSync
+
+    /** For More's Sync row: who's signed in and how the last sync went, or what it would do. */
+    fun summary(): String = account?.let { a -> "Signed in as $a" + (status.takeIf { it.isNotBlank() }?.let { " · $it" } ?: "") }
+        ?: "Sync what spice mode reads to your MangaBaka library"
+
     fun updateAutoSync(on: Boolean) { autoSync = on; prefs.edit { putBoolean(K_AUTO, on) } }
     fun updatePrivate(on: Boolean) { privateEntries = on; prefs.edit { putBoolean(K_PRIVATE, on) } }
 
@@ -96,7 +103,7 @@ class MangaBaka(private val app: Context, private val engine: WebEngine) {
     /** Stops syncing and lets go of the sign-in (MangaBaka is told to forget it). */
     fun signOut() {
         val refresh = prefs.getString(K_REFRESH, null)
-        prefs.edit { listOf(K_ACCESS, K_REFRESH, K_EXPIRES, K_NAME, K_SENT, K_NO_MATCH, K_STATUS).forEach(::remove) }
+        prefs.edit { listOf(K_ACCESS, K_REFRESH, K_EXPIRES, K_NAME, K_SENT, K_NO_MATCH, K_STATUS, K_LIST, K_LISTED).forEach(::remove) }
         account = null
         status = ""
         if (refresh != null) scope.launch(Dispatchers.IO) { post(MangaBakaPlan.REVOKE, MangaBakaPlan.revokeRequest(refresh)) }
@@ -170,7 +177,11 @@ class MangaBaka(private val app: Context, private val engine: WebEngine) {
         }
         prefs.edit { putStringSet(K_NO_MATCH, noMatch) }
         val sent = sentStamps()
-        val todo = MangaBakaPlan.changed(locals.distinctBy { it.series }, sent)
+        val unique = locals.distinctBy { it.series }
+        val todo = MangaBakaPlan.changed(unique, sent)
+        // The "Comixium: Spice" list, found or made (null if that failed: the entries still sync).
+        val list = withContext(Dispatchers.IO) { spiceList(token) }
+        val listed = prefs.getStringSet(K_LISTED, emptySet()).orEmpty().toMutableSet()
         var written = 0
         for (chunk in todo.chunked(MangaBakaPlan.BATCH)) {
             val query = chunk.joinToString("&") { "series_id=${it.series}" }
@@ -178,12 +189,28 @@ class MangaBaka(private val app: Context, private val engine: WebEngine) {
                 ?.let(MangaBakaPlan::remote) ?: return "Couldn't read your MangaBaka library. Will try again."
             val writes = MangaBakaPlan.plan(chunk, remote, privateEntries)
             if (writes.isNotEmpty()) {
-                withContext(Dispatchers.IO) { post("$API_BATCH", MangaBakaPlan.batchBody(writes), bearer = token, json = true) }
+                withContext(Dispatchers.IO) { post("$API_BATCH", MangaBakaPlan.batchBody(writes, list), bearer = token, json = true) }
                     ?: return "Couldn't update your MangaBaka library. Will try again."
                 written += writes.size
+                if (list != null) writes.filter { it.isCreate }.forEach { listed += it.series.toString() }
             }
             chunk.forEach { sent[it.series] = MangaBakaPlan.stamp(it) }
             saveSent(sent)
+        }
+        // Entries that were already on MangaBaka (or synced before the list) go on it too.
+        if (list != null) {
+            var failures = 0
+            for (l in unique) {
+                if (l.series.toString() in listed) continue
+                val ok = withContext(Dispatchers.IO) { request("PUT", "${MangaBakaPlan.API}/v2/my/library/${l.series}/lists/$list", "", token, json = true, keepError = false) } != null
+                if (ok) { listed += l.series.toString(); failures = 0 } else if (++failures >= 3) {
+                    // Most likely the list was deleted on MangaBaka: found or made again next time.
+                    prefs.edit { remove(K_LIST) }
+                    break
+                }
+                delay(LIST_GAP_MS)
+            }
+            prefs.edit { putStringSet(K_LISTED, listed) }
         }
         val parts = listOf(
             if (written > 0) "$written updated" else "up to date",
@@ -212,6 +239,16 @@ class MangaBaka(private val app: Context, private val engine: WebEngine) {
         return null
     }
 
+    /** The id of the "Comixium: Spice" list: remembered, else found by name, else made (private if entries are). */
+    private fun spiceList(token: String): Int? {
+        prefs.getInt(K_LIST, 0).takeIf { it > 0 }?.let { return it }
+        val q = java.net.URLEncoder.encode(MangaBakaPlan.SPICE_LIST, "UTF-8").replace("+", "%20")
+        val id = get("/v2/my/library/lists?q=$q&limit=100", token)?.let { MangaBakaPlan.listId(it) }
+            ?: post("${MangaBakaPlan.API}/v2/my/library/lists", MangaBakaPlan.newListBody(privateEntries), bearer = token, json = true)?.let(MangaBakaPlan::createdListId)
+        if (id != null) prefs.edit { putInt(K_LIST, id) }
+        return id
+    }
+
     private fun sentStamps(): MutableMap<Int, String> = runCatching {
         val o = JSONObject(prefs.getString(K_SENT, "{}")!!)
         o.keys().asSequence().mapNotNull { k -> k.toIntOrNull()?.let { it to o.optString(k) } }.toMap().toMutableMap()
@@ -237,7 +274,7 @@ class MangaBaka(private val app: Context, private val engine: WebEngine) {
         request("POST", url, body, bearer, json, keepError)
 
     /** One request (one retry after a 429); the answer, or null on failure ([keepError]: an error's body too). */
-    private fun request(method: String, url: String, body: String?, bearer: String?, json: Boolean, keepError: Boolean): String? {
+    internal fun request(method: String, url: String, body: String?, bearer: String?, json: Boolean, keepError: Boolean): String? {
         repeat(2) { attempt ->
             val c = runCatching { URL(url).openConnection() as HttpURLConnection }.getOrNull() ?: return null
             try {
@@ -283,6 +320,9 @@ class MangaBaka(private val app: Context, private val engine: WebEngine) {
         private const val K_STATUS = "status"
         private const val K_SENT = "sent"
         private const val K_NO_MATCH = "no_match"
+        private const val K_LIST = "spice_list"
+        private const val K_LISTED = "spice_listed"
+        private const val LIST_GAP_MS = 350L
         private const val DAY = 24 * 60 * 60 * 1000L
         private const val SYNC_DELAY_MS = 60_000L
         private val API_BATCH = MangaBakaPlan.API + "/v1/my/library/batch"

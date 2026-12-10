@@ -183,6 +183,20 @@ class ChromeScreenshotTest {
         }
     }
 
+    /** More → Sync in private spice mode: MangaBaka, connected. */
+    @Test fun syncScreen() = shot("sync_mangabaka", spiceColors) {
+        Frame(spiceColors, {
+            ComixTopBar("Sync", showBack = true, showBrand = false, auth = AuthState.LOGGED_OUT, {}, {}, {}, {}, spiceOn = true, spiceSync = true, accountControls = false)
+        }, AppTab.MORE) {
+            SyncScreen(
+                MangaBakaUi(
+                    account = "reader", connecting = false, autoSync = true, privateEntries = true,
+                    status = "42 titles · 3 updated · 2 not on MangaBaka · 9 Dec, 16:40", running = false,
+                ),
+            )
+        }
+    }
+
     @Test fun libraryLoggedOut() = shot("library_login_prompt") {
         Frame(ComixColors(), {
             ComixTopBar("Library", showBack = false, showBrand = false, auth = AuthState.LOGGED_OUT, {}, {}, {}, {})
@@ -234,7 +248,7 @@ class ChromeScreenshotTest {
         return sm
     }
 
-    @Test @Config(qualifiers = "w412dp-h2800dp-xhdpi")
+    @Test @Config(qualifiers = "w412dp-h2400dp-xhdpi")
     fun spiceSettings() {
         val sm = spiceMode()
         shot("spice_settings", spiceColors) {
@@ -246,10 +260,6 @@ class ChromeScreenshotTest {
                         backup = SpiceBackupUi(
                             auto = true, folder = "Private/Spice", ownFolder = true, interval = "Daily",
                             status = "Last 3 hours ago: library, history and progress", running = false,
-                        ),
-                        mangabaka = MangaBakaUi(
-                            account = "reader", connecting = false, autoSync = true, privateEntries = true,
-                            status = "42 titles · 3 updated · 2 not on MangaBaka · 9 Dec, 16:40", running = false,
                         ),
                     )
                 }

@@ -117,6 +117,8 @@ private fun AppContent(engine: WebEngine, spiceSettings: Boolean, setSpiceSettin
     var downloadsOpen by rememberSaveable { mutableStateOf(false) }
     /** More → Backup. */
     var backupOpen by rememberSaveable { mutableStateOf(false) }
+    /** More → Sync (MangaBaka, in private spice mode). */
+    var syncOpen by rememberSaveable { mutableStateOf(false) }
     /** Library → Downloaded instead of the site's library; [downloadedSeries] is a series opened in it. */
     var libraryDownloaded by rememberSaveable { mutableStateOf(false) }
     var downloadedSeries by rememberSaveable { mutableStateOf<String?>(null) }
@@ -224,6 +226,9 @@ private fun AppContent(engine: WebEngine, spiceSettings: Boolean, setSpiceSettin
         webTab(target).let { if (it.isCreated && !it.isAtRoot) it.goRoot() }
     }
 
+    // The Sync screen is spice mode's: it closes when spice mode turns off, like everything of it.
+    LaunchedEffect(spice.on, spice.private) { if (!spice.on || !spice.private) syncOpen = false }
+
     // Leaving that tab any other way forgets where Back would have returned.
     LaunchedEffect(selected) {
         if (returnTo != null && selected != returnFrom) returnTo = null
@@ -249,6 +254,7 @@ private fun AppContent(engine: WebEngine, spiceSettings: Boolean, setSpiceSettin
                     settingsOpen = false
                     downloadsOpen = false
                     backupOpen = false
+                    syncOpen = false
                     setSpiceSettings(false)
                 }
                 hasSpiceList(t) -> setSpicePage(t, false)
@@ -285,6 +291,7 @@ private fun AppContent(engine: WebEngine, spiceSettings: Boolean, setSpiceSettin
         morePageOpen = false
         settingsOpen = false
         backupOpen = false
+        syncOpen = false
         setSpiceSettings(false)
         downloadsOpen = true
         if (AppTab.MORE !in visited) visited += AppTab.MORE
@@ -358,6 +365,7 @@ private fun AppContent(engine: WebEngine, spiceSettings: Boolean, setSpiceSettin
         if (inSpiceList && spicePageOpen(selected)) { setSpicePage(selected, false); return true }
         if (selected == AppTab.MORE && downloadsOpen) { downloadsOpen = false; return true }
         if (selected == AppTab.MORE && backupOpen) { backupOpen = false; return true }
+        if (selected == AppTab.MORE && syncOpen) { syncOpen = false; return true }
         if (inDownloaded && downloadedPageOpen) { downloadedPageOpen = false; return true }
         if (inDownloaded && downloadedSeries != null) { downloadedSeries = null; return true }
         returnTo?.let { selected = it; returnTo = null; return true }
@@ -366,7 +374,7 @@ private fun AppContent(engine: WebEngine, spiceSettings: Boolean, setSpiceSettin
     }
 
     val canHandleBack = searchOpen || current?.canGoBack == true || current?.dialogOpen == true ||
-        (selected == AppTab.MORE && (morePageOpen || settingsOpen || downloadsOpen || backupOpen || spiceSettings)) ||
+        (selected == AppTab.MORE && (morePageOpen || settingsOpen || downloadsOpen || backupOpen || syncOpen || spiceSettings)) ||
         (inDownloaded && (downloadedPageOpen || downloadedSeries != null)) || (inSpiceList && spicePageOpen(selected)) ||
         selected != AppTab.HOME || returnTo != null
     // Predictive back (Android 14+): the page follows the finger 1:1 (shrinks a little and slides
@@ -414,13 +422,14 @@ private fun AppContent(engine: WebEngine, spiceSettings: Boolean, setSpiceSettin
                     selected == AppTab.MORE && spiceSettings && current == null -> "Spice settings"
                     selected == AppTab.MORE && downloadsOpen && current == null -> "Downloads"
                     selected == AppTab.MORE && backupOpen && current == null -> "Backup"
+                    selected == AppTab.MORE && syncOpen && current == null -> "Sync"
                     inDownloaded && current == null -> downloadedTitle ?: "Downloaded"
                     current == null -> selected.label
                     else -> current.displayTitle.ifBlank { if (atRoot) selected.label else "" }
                 }
                 ComixTopBar(
                     title = title,
-                    showBack = if (current == null) (selected == AppTab.MORE && (settingsOpen || downloadsOpen || backupOpen || spiceSettings)) || (inDownloaded && downloadedSeries != null)
+                    showBack = if (current == null) (selected == AppTab.MORE && (settingsOpen || downloadsOpen || backupOpen || syncOpen || spiceSettings)) || (inDownloaded && downloadedSeries != null)
                     else current.canGoBack || (selected == AppTab.MORE && morePageOpen) || (inDownloaded && downloadedPageOpen) ||
                         (inSpiceList && spicePageOpen(selected)),
                     showBrand = selected == AppTab.HOME && current != null && atRoot,
@@ -440,6 +449,7 @@ private fun AppContent(engine: WebEngine, spiceSettings: Boolean, setSpiceSettin
                         downloadedPageOpen = false
                     },
                     spiceOn = spice.on,
+                    spiceSync = spice.on && spice.private && mangabaka?.syncActive == true,
                     onSpiceToggle = if (spice.supported && spice.topBarIcon) ({ engine.requestSpice(!spice.on) }) else null,
                     accountControls = !spiceLists,
                 )
@@ -515,17 +525,18 @@ private fun AppContent(engine: WebEngine, spiceSettings: Boolean, setSpiceSettin
                     DownloadsScreen(downloads = engine.activeDownloads, onOpenDownloaded = { openDownloaded() })
                 } else if (backupOpen && backups != null) {
                     BackupScreen(backups)
+                } else if (syncOpen && mangabaka != null) {
+                    SyncScreen(
+                        MangaBakaUi(
+                            mangabaka.account, mangabaka.connecting, mangabaka.autoSync, mangabaka.privateEntries, mangabaka.status, mangabaka.running,
+                            onConnect = { mangabaka.signIn(context) }, onAuto = mangabaka::updateAutoSync, onPrivate = mangabaka::updatePrivate,
+                            onSyncNow = { mangabaka.sync() }, onDisconnect = mangabaka::signOut,
+                        ),
+                    )
                 } else if (spiceSettings) {
                     SpiceSettingsScreen(
                         spice, canLock = engine.services?.canUnlock == true,
                         backup = backups?.let { rememberSpiceBackup(it) },
-                        mangabaka = mangabaka?.let { m ->
-                            MangaBakaUi(
-                                m.account, m.connecting, m.autoSync, m.privateEntries, m.status, m.running,
-                                onConnect = { m.signIn(context) }, onAuto = m::updateAutoSync, onPrivate = m::updatePrivate,
-                                onSyncNow = { m.sync() }, onDisconnect = m::signOut,
-                            )
-                        },
                         onCleared = { backups?.spiceCleared(); mangabaka?.signOut() },
                     )
                 } else if (settingsOpen) {
@@ -572,6 +583,9 @@ private fun AppContent(engine: WebEngine, spiceSettings: Boolean, setSpiceSettin
                         onDownloads = { openDownloads() },
                         backup = backups?.summary(),
                         onBackup = { backupOpen = true },
+                        sync = mangabaka?.takeIf { spice.on && spice.private }?.summary(),
+                        onSync = { syncOpen = true },
+                        spiceSync = spice.private && mangabaka?.syncActive == true,
                         domains = DomainChoices(
                             engine.domain, engine.domains.active, engine.domains.reach,
                             engine.domains.checkedAt, engine.domains.checking,

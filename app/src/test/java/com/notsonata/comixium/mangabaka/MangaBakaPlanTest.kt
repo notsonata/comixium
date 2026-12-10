@@ -67,6 +67,20 @@ class MangaBakaPlanTest {
         assertEquals(true, body.getJSONObject(2).getBoolean("is_private"))
     }
 
+    @Test fun theSpiceListIsFoundOrMadeAndNewEntriesGoOnIt() {
+        val lists = """{"status":200,"pagination":{"count":2},"data":[{"id":7,"name":"Favourites","is_private":false},{"id":12,"name":" comixium: spice ","is_private":true}]}"""
+        assertEquals(12, MangaBakaPlan.listId(lists))
+        assertNull(MangaBakaPlan.listId("""{"status":200,"data":[{"id":7,"name":"Comixium"}]}"""))
+        assertEquals(31, MangaBakaPlan.createdListId("""{"status":200,"data":{"id":31,"name":"Comixium: Spice","is_private":true}}"""))
+        val made = org.json.JSONObject(MangaBakaPlan.newListBody(true))
+        assertEquals("Comixium: Spice", made.getString("name"))
+        assertEquals(true, made.getBoolean("is_private"))
+        // Only new entries name the list: on an existing one, `lists` would replace its lists.
+        val body = JSONArray(MangaBakaPlan.batchBody(listOf(Write(1, null, 60), Write(4, "reading", 10, true)), list = 12))
+        assertEquals(false, body.getJSONObject(0).has("lists"))
+        assertEquals(12, body.getJSONObject(1).getJSONArray("lists").getInt(0))
+    }
+
     @Test fun onlyTitlesChangedSinceLastTimeAreLookedAt() {
         val a = Local(1, "reading", 5)
         val b = Local(2, "reading", 7)
