@@ -190,6 +190,17 @@ replaces an entry's lists, so only for entries made here), others are put on it 
 (`PUT /v2/my/library/{series}/lists/{list}`, 350 ms apart). The screen is More → Sync, shown only in
 private spice mode (closed when that ends); outside it More's Sync row opens comix's own sync. Rate limit: 180 requests a minute; a 429 is retried once after `Retry-After`.
 
+**comix's own tracker sync** (its Sync tab, Connect MangaBaka / Connect AniList) asks
+`/api/v1/user/<tracker>/connect` and sends the page to the `authorizeUrl` it answers; the tracker
+comes back to `/api/v1/user/<tracker>/callback`, which needs comix's login (a cookie). Off-site pages
+normally open in a Custom Tab, where that login isn't, and the callback answered
+`{"message":"Unauthenticated."}`. So `LinkPolicy.startsSignIn` (mangabaka.org's and anilist.co's
+authorize pages, or their `redirect_uri` on a comix domain) starts a sign-in that `WebTab` keeps in
+its WebView, every page of it (MangaBaka's sign-in, Discord's, ...) until the page is back on the
+site. Google's sign-in inside it (`accounts.google.com`) isn't opened: Google refuses it in a
+WebView, and a toast says to sign in another way or connect from comix in a browser. The site
+check's Tracker sync section plays the Sync tab's buttons and checks both callbacks still need the login.
+
 **Tabs follow the page.** The page script reports a pushState (a tap; redirects replace) to an app
 tab's start page (`/`, `/browse`, `/user?tab=titles`, `/user?tab=history`) as `tabRoot`; the app
 shows that tab at its start, sends the tab the page was in back a step, and Back returns there.

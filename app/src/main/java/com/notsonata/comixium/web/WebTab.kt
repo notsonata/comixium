@@ -17,6 +17,7 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.Toast
 import androidx.browser.customtabs.CustomTabColorSchemeParams
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.runtime.getValue
@@ -151,6 +152,12 @@ class WebTab(
     /** The last page [Client.onPageStarted] sent to the domain in use, and when (it does it once). */
     private var guarded: String? = null
     private var guardedAt = 0L
+
+    /**
+     * In a sign-in the site started that comes back to it (comix's Connect MangaBaka / AniList): its
+     * pages stay in this WebView, where comix's login is, until it's back on the site ([LinkPolicy]).
+     */
+    private var signingIn = false
 
     /** The site page this tab was last told to open (where it goes when its domain changes under it). */
     private var requested: String? = null
@@ -583,6 +590,9 @@ class WebTab(
 
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
             val target = request.url.toString()
+            if (request.isForMainFrame) {
+                if (Site.isSiteUrl(target)) signingIn = false else if (LinkPolicy.startsSignIn(target)) signingIn = true
+            }
             // A link to the site on another of its domains (an announcement, a shared link): opened on
             // the one in use, where the site's data is.
             if (request.isForMainFrame && onCurrentDomain(target) != target && !Site.isMovePage(target)) {
@@ -595,11 +605,16 @@ class WebTab(
                     return true
                 }
             }
-            return when (val action = LinkPolicy.decide(target, request.hasGesture(), request.isForMainFrame, engine.adBlocker)) {
+            return when (val action = LinkPolicy.decide(target, request.hasGesture(), request.isForMainFrame, engine.adBlocker, signingIn)) {
                 LinkAction.Internal -> false
                 is LinkAction.External -> { openExternal(action.url); true }
                 is LinkAction.System -> { openSystem(action.url); true }
                 LinkAction.Block -> true
+                LinkAction.GoogleInApp -> {
+                    val ctx = contextWrapper.baseContext ?: return true
+                    main.post { Toast.makeText(ctx, GOOGLE_IN_APP, Toast.LENGTH_LONG).show() }
+                    true
+                }
             }
         }
 
@@ -654,6 +669,8 @@ class WebTab(
 
         override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
             this@WebTab.url = url
+            // Back on the site (the sign-in done, or left with Back).
+            if (Site.isSiteUrl(url)) signingIn = false
             // comix sent the page to its "we're moving" page: it's leaving this domain.
             if (Site.isMovePage(url)) main.post { engine.onMovePage(this@WebTab, url) }
             if (reopened != null && ChapterLink.parse(Site.pathOnly(url))?.path != reopened) reopened = null
@@ -757,6 +774,8 @@ class WebTab(
 
     companion object {
         private const val ERROR_UNKNOWN = -1
+        /** Google refuses its sign-in inside apps; comix keeps the tracker connection, so a browser works too. */
+        private const val GOOGLE_IN_APP = "Google doesn't allow its sign-in inside apps. Sign in to MangaBaka or AniList another way here, or connect from comix in a browser."
         /** How long Back waits for the page to get ready (prepareBack) before going anyway. */
         private const val BACK_WAIT_MS = 250L
         /** A page sent to the domain in use again this soon is let through (the site sends it back). */
