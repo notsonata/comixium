@@ -96,6 +96,8 @@ No. Comixium is an unofficial app. All content comes from comix, shown by the si
 <summary><b>Why can't I sign in with Google?</b></summary>
 <br>
 Google blocks its sign-in inside apps that display web pages, so the button is hidden. Use your comix email and password instead.
+
+The same goes for MangaBaka's Google sign-in when connecting MangaBaka from comix's own Sync tab (More → Sync): the app says so instead of opening it. Sign in to MangaBaka another way there (email, Discord, AniList, MyAnimeList), or connect from comix in a browser once; comix keeps the connection with your account, so the app syncs too.
 </details>
 
 <details>
@@ -143,7 +145,7 @@ While reading, the gear in the reader controls opens every reader option in one 
 <details>
 <summary><b>Does the app collect any data?</b></summary>
 <br>
-No. There is no analytics or tracking of its own. It only talks to comix (its domains, and mycomix.info for the list of them) and the image servers it uses, plus any site opened from a tapped link, and it blocks known trackers. The update check asks GitHub for Comixium's releases, without anything about you (it can be turned off in Settings → Updates). Downloaded chapters stay on the phone.
+No. There is no analytics or tracking of its own. It only talks to comix (its domains, and mycomix.info for the list of them) and the image servers it uses, plus any site opened from a tapped link, and MangaBaka only if you connect spice mode's sync to it, and it blocks known trackers. The update check asks GitHub for Comixium's releases, without anything about you (it can be turned off in Settings → Updates). Downloaded chapters stay on the phone.
 </details>
 
 ## What's new

@@ -10,6 +10,7 @@ Everything Comixium adds on top of comix. The short version is in the [README](.
 - Pull to refresh, proper offline and site-down screens
 - Follows comix to its current domains: reads comix's list at mycomix.info, moves on by itself when the domain in use is dropped, sends visitors to comix's "We're moving" page, or can't be reached
 - More → Domain: pick one of comix's domains, with whether each answers and how fast
+- comix's own MangaBaka and AniList sync (More → Sync, signed in): connecting signs in to the tracker inside the app, so it comes back to comix still logged in
 - The site's data (settings, content filter, search history, recently viewed, reader and scanlator choices) comes along on every domain switch, in the app's pages and spice mode's; the login cookies too when the new domain has none of its own
 
 ## Reader

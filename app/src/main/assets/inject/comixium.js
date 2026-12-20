@@ -1863,7 +1863,7 @@
     openRegister: function () {
       if (!click('.topnav .login-btn')) return false;
       setTimeout(function () {
-        var links = document.querySelectorAll('.auth__foot .auth__link, .auth .auth__link');
+        var links = document.querySelectorAll('.auth__foot .modal__link, .auth .modal__link, .auth__foot .auth__link, .auth .auth__link');
         for (var i = 0; i < links.length; i++) {
           if (/create an account/i.test(links[i].textContent)) { links[i].click(); break; }
         }
@@ -1884,7 +1884,7 @@
       if (!o) return false;
       var sub = o.querySelector('.settings-dialog__back');
       if (sub) { sub.click(); return true; }
-      var btn = o.querySelector('.auth__close, .settings-dialog__close, .rpage-modal__close, [aria-label^="Close"], [aria-label^="close"]');
+      var btn = o.querySelector('.modal__close, .auth__close, .settings-dialog__close, .rpage-modal__close, [aria-label^="Close"], [aria-label^="close"]');
       if (btn) { btn.click(); return true; }
       if (o.matches('.rpage-cmpanel')) {
         var toggle = document.querySelector('.rpage-floatctl button[aria-label="Toggle comments"]');

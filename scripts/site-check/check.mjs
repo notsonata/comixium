@@ -141,9 +141,9 @@ try {
   check('Google sign-in hidden (`.auth__socials`)', await page.evaluate(() => { const s = document.querySelector('.auth__socials'); return !s || s.offsetParent === null; }), '', 'Google button would show and fail');
   check('Dialog reported as open', (await lastState())?.dialog === true, '', 'Back closes dialogs');
   await page.evaluate(() => window.__comixium.closeDialog()); await wait(600);
-  check('Log in dialog closes (`.auth__close`)', !(await page.$('.auth')), '', 'Back closes dialogs');
+  check('Log in dialog closes (`.modal__close`)', !(await page.$('.auth')), '', 'Back closes dialogs');
   await page.evaluate(() => window.__comixium.openRegister()); await wait(900);
-  check('Create-account link (`.auth__link`)', await page.evaluate(() => /create your account/i.test((document.querySelector('.auth__title') || {}).textContent || '')), '', 'More → Create an account');
+  check('Create-account link (`.auth .modal__link`) opens the sign-up form (`.modal__title`)', await page.evaluate(() => /create your account/i.test((document.querySelector('.auth .modal__title, .auth__title') || {}).textContent || '')), '', 'More → Create an account');
   await page.evaluate(() => window.__comixium.closeDialog()); await wait(500);
   await page.evaluate(() => window.__comixium.openSettings()); await wait(700);
   check('Site settings dialog (`.settings-dialog`)', await page.$('.settings-dialog'), '', 'More → Theme & content filter');
@@ -207,8 +207,12 @@ try {
     // data (`links`: al, mal, mu, md, mb), for backups' tracker files and syncing.
     const seriesHid = /^\/title\/([A-Za-z0-9]+)-/.exec(titleHref)?.[1];
     const ids = await until(() => page.evaluate(h => { for (const m of window.__msgs || []) if (m.t === 'titleIds') { const it = m.items.find(i => i.hid === h); if (it) return it; } return null; }, seriesHid), 8000);
-    checkData('A series page names the series\' tracker links (`#initial-data` … `links` al, mal, mu, md, mb)', ids && ids.links && Object.keys(ids.links).some(k => ['al', 'mal', 'mu', 'md', 'mb'].includes(k) && /^https:\/\//.test(ids.links[k])),
-      ids ? JSON.stringify(ids).slice(0, 200) : 'no titleIds message for ' + seriesHid, 'tracker files in backups, MangaBaka sync');
+    // A title comix links nowhere sends no ids (its `links` are all null): then its page has to have
+    // the fields, with nothing in them.
+    const linked = ids && ids.links && Object.keys(ids.links).some(k => ['al', 'mal', 'mu', 'md', 'mb'].includes(k) && /^https:\/\//.test(ids.links[k]));
+    const unlinked = ids && !linked && await page.evaluate(() => /"links":\{"al":null,"mal":null,"mu":null,"md":null,"mb":null\}/.test(document.getElementById('initial-data')?.textContent || '')).catch(() => false);
+    checkData('A series page names the series\' tracker links (`#initial-data` … `links` al, mal, mu, md, mb)', linked || unlinked,
+      (ids ? JSON.stringify(ids).slice(0, 200) : 'no titleIds message for ' + seriesHid) + (unlinked ? ' (linked nowhere; the fields are there)' : ''), 'tracker files in backups, MangaBaka sync');
     // Back, then the same series again: from the page script's cache, without fetching it.
     const fetched = () => page.evaluate(href => performance.getEntriesByType('resource').filter(e => new URL(e.name).pathname === href).length, titleHref);
     await page.evaluate(() => history.back());
@@ -648,8 +652,10 @@ try {
         .every(q => [...document.querySelectorAll(q)].every(e => getComputedStyle(e).display === 'none'))), `${ctrls} of 3 present`, 'private reading');
     }
     // Reviews read only: no prompt to write one, no Helpful votes, no Report (a title with reviews).
+    // They're in the discussion's Reviews tab (`.mdisc .utab`; Comments is open first).
     if (await open('/title/9nej6-return-of-the-blossoming-blade', xp)) {
       await xp.evaluate(() => document.querySelector('.mdisc')?.scrollIntoView());
+      await until(() => xp.evaluate(() => { const t = [...document.querySelectorAll('.mdisc .utab')].find(t => /review/i.test(t.textContent)); if (t) t.click(); return !!t; }), 10000);
       // (the cards' footers can draw a moment after the cards)
       const review = () => xp.evaluate(() => {
         if (!document.querySelector('.rv-card')) return null;
@@ -730,6 +736,61 @@ try {
     const out = await until(() => op.evaluate(() => window.__got), 40000);
     check('Signed out, export.js answers "signedOut"', out && out.type === 'signedOut', out ? JSON.stringify(out) : 'no answer', 'follow list in backups');
     await oc.close();
+  }
+
+  // --- Tracker sync (comix's own) ------------------------------------------------------------------
+  // comix's Sync tab (`/user?tab=backup`, Sync): Connect MangaBaka / Connect AniList ask
+  // `/api/v1/user/<tracker>/connect` and send the page to the `authorizeUrl` it answers; the tracker
+  // comes back to comix's `/api/v1/user/<tracker>/callback`, which needs the login. The app keeps
+  // those sign-ins in its WebView (LinkPolicy.startsSignIn: the trackers' hosts and authorize pages);
+  // in a browser tab the callback had no login and showed {"message":"Unauthenticated."}.
+  section = 'Tracker sync';
+  blockedSection = false;
+  {
+    const UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36';
+    const user = { id: 1, hashId: 'check', username: 'check', displayName: 'Check' };
+    const AUTHORIZE = { mangabaka: 'https://mangabaka.org/auth/oauth2/authorize', anilist: 'https://anilist.co/api/v2/oauth/authorize' };
+    const policy = readFileSync(join(root, 'app/src/main/java/com/notsonata/comixium/web/LinkPolicy.kt'), 'utf8');
+    for (const [t, url] of Object.entries(AUTHORIZE)) {
+      const u = new URL(url);
+      check(`LinkPolicy keeps ${u.host}${u.pathname} in the WebView (TRACKER_AUTHORIZE)`, policy.includes(`"${u.host}" to "${u.pathname}"`), '', 'comix\'s MangaBaka and AniList sync in the app');
+    }
+    const sc = await browser.newContext({ userAgent: UA, viewport: { width: 412, height: 915 }, isMobile: true });
+    await sc.addInitScript({ content: `try { localStorage.setItem('auth', JSON.stringify({ state: { user: ${JSON.stringify(user)} }, version: 0 })); } catch (e) {}` });
+    const home = await (await sc.request.get(BASE + '/home')).text().catch(() => '');
+    const shell = home.replace(/(id="initial-data"[^>]*>)\{"page":"home","queries":\{[\s\S]*?<\/script>/, '$1{"page":"user","queries":{}}</script>');
+    const asked = [], went = [];
+    await sc.route(u => new URL(u).pathname === '/user', r => r.request().isNavigationRequest() ? r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: shell }) : r.fallback());
+    await sc.route(/\/api\/v1\/user(\?|$)/, r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'ok', result: user }) }));
+    await sc.route(/\/api\/v1\/user\/.+/, r => {
+      const u = new URL(r.request().url());
+      const m = u.pathname.match(/^\/api\/v1\/user\/(mangabaka|anilist)\/connect$/);
+      if (m) {
+        asked.push(m[1]);
+        const to = AUTHORIZE[m[1]] + '?client_id=check&response_type=code&state=check&redirect_uri=' + encodeURIComponent(BASE + '/api/v1/user/' + m[1] + '/callback');
+        return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'ok', result: { authorizeUrl: to } }) });
+      }
+      return r.fulfill({ status: 200, contentType: 'application/json', body: '{"status":"ok","result":{"items":[]}}' });
+    });
+    await sc.route(/^https:\/\/(mangabaka\.org|anilist\.co)\//, r => { went.push(r.request().url()); return r.fulfill({ status: 200, contentType: 'text/html', body: '<p>tracker</p>' }); });
+    for (const t of ['MangaBaka', 'AniList']) {
+      const key = t.toLowerCase();
+      const sp = await sc.newPage();
+      await sp.goto(BASE + '/user?tab=backup', { waitUntil: 'domcontentloaded', timeout: 30000 }).catch(() => {});
+      const tab = await until(() => sp.evaluate(() => { const b = [...document.querySelectorAll('.utab')].find(b => /sync/i.test(b.textContent)); if (b) b.click(); return !!b; }).catch(() => false), 30000);
+      // Clicked in the page: comix's ads put a layer over it.
+      const button = tab && await until(() => sp.evaluate(n => { const b = [...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Connect ' + n); if (b) b.click(); return !!b; }, t).catch(() => false), 15000);
+      check(`Sync tab: "Connect ${t}" button`, !!button, tab ? 'no button' : 'no Sync tab (`.utab`)', 'comix\'s MangaBaka and AniList sync in the app');
+      const to = await until(async () => went.find(u => u.startsWith(AUTHORIZE[key])), 15000);
+      check(`Connect ${t} asks \`/api/v1/user/${key}/connect\` and goes to its \`authorizeUrl\``, asked.includes(key) && !!to,
+        (asked.includes(key) ? 'asked; ' : 'not asked; ') + (to || 'went to ' + (sp.url() || 'nowhere')), 'comix\'s MangaBaka and AniList sync in the app');
+      await sp.close();
+      // The callback exists and needs comix's login (401 signed out, not 404).
+      const cb = await fetch(BASE + '/api/v1/user/' + key + '/callback?code=check&state=check', { headers: { 'User-Agent': UA, Accept: 'application/json' } })
+        .then(async r => ({ status: r.status, text: (await r.text()).slice(0, 80) })).catch(e => ({ status: 0, text: String(e) }));
+      check(`\`/api/v1/user/${key}/callback\` needs the login (401)`, cb.status === 401, `${cb.status} ${cb.text}`, 'comix\'s MangaBaka and AniList sync in the app');
+    }
+    await sc.close();
   }
 
   // --- Domains ----------------------------------------------------------------------------------

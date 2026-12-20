@@ -20,6 +20,8 @@ MangaBaka:
 - Titles are matched by comix's own link to MangaBaka, or through their AniList or MyAnimeList id; ones comix doesn't link anywhere can't be matched, and the sync says how many
 - More has a Sync section: in private spice mode it opens the MangaBaka sync; otherwise it opens comix's own MangaBaka and AniList sync for your account (its Import / Export / Sync page), or asks to log in. Nothing of spice mode shows there outside it
 - The MangaBaka sign-in stays on the phone in its own file, left out of every backup; Clear spice data disconnects it
+- comix's own Connect MangaBaka and Connect AniList (its Sync tab) work in the app: the tracker's sign-in stays inside the app until it's back on comix. It opened in the browser, which came back to comix without the login and showed `{"message":"Unauthenticated."}`
+- Google refuses its sign-in inside apps, so choosing Google on MangaBaka's sign-in there says so instead of opening a page that can't work: sign in another way (email, Discord, AniList, MyAnimeList), or connect from comix in a browser, since comix keeps the connection with the account
 
 Erasing:
 
@@ -28,6 +30,10 @@ Erasing:
 Tabs:
 
 - A link in one tab to another tab's page opens that tab instead: the reader's Home in the History tab shows the Home tab (the bottom bar said History while showing the home page), and the account page's own History or Titles links open those tabs. The tab left goes back to where it was, and Back returns to it
+
+comix's update:
+
+- More → Create an account opens comix's sign-up form again; comix renamed its sign-in dialog's links, so it only opened the sign-in form
 
 ## 2.1.0
 
